@@ -107,7 +107,7 @@ object AsyaMediaEngine {
                 .apply {
                     setFrameRate(project.fps)
                     if (clip.mediaType == ClipMediaType.VIDEO) {
-                        setDurationUs(clip.sourceDurationMs * 1000L)
+                        setDurationUs(clip.trimmedSourceMs * 1000L)
                         if (clip.isMuted) setRemoveAudio(true)
                         if (clip.speed != 1.0f) {
                             val clipSpeed = clip.speed.coerceIn(0.25f, 4.0f)

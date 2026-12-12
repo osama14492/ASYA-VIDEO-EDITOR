@@ -289,7 +289,8 @@ fun EditorScreen(
                     mainMediaPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                     )
-                }
+                },
+                onMoveMainClip = { from, to -> viewModel.moveMainClip(from, to) }
             )
 
             // Compact tool launcher: each category opens in its own focused window.

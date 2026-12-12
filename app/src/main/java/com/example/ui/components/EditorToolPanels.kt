@@ -127,6 +127,7 @@ fun EditorToolDeck(
     onDeleteSticker: (String) -> Unit,
     onDeletePip: (String) -> Unit,
     onAudioVolumeChange: (String, Float) -> Unit,
+    onAudioTrimAndFadesChange: (String, Long?, Long?, Long?, Long?) -> Unit,
     onToggleAudioMute: (String) -> Unit,
     onDeleteAudio: (String) -> Unit,
     onRequestAiColor: (String, Boolean) -> Unit,
@@ -244,6 +245,7 @@ fun EditorToolDeck(
                     project = project,
                     onImportAudio = onImportAudio,
                     onAudioVolumeChange = onAudioVolumeChange,
+                    onAudioTrimAndFadesChange = onAudioTrimAndFadesChange,
                     onToggleAudioMute = onToggleAudioMute,
                     onDeleteAudio = onDeleteAudio
                 )
@@ -679,6 +681,7 @@ private fun AudioMixerContent(
     project: ProjectModel,
     onImportAudio: () -> Unit,
     onAudioVolumeChange: (String, Float) -> Unit,
+    onAudioTrimAndFadesChange: (String, Long?, Long?, Long?, Long?) -> Unit,
     onToggleAudioMute: (String) -> Unit,
     onDeleteAudio: (String) -> Unit
 ) {
@@ -749,6 +752,31 @@ private fun AudioMixerContent(
                             thumbColor = VividMagenta,
                             activeTrackColor = VividMagenta
                         )
+                    )
+                    Text("مستوى الصوت: ${(audio.volume * 100).toInt()}%", color = StudioTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text("قص بداية ونهاية المقطع الصوتي", color = StudioTextPrimary, style = MaterialTheme.typography.labelMedium)
+                    val safeDuration = audio.sourceDurationMs.coerceAtLeast(500L).toFloat()
+                    RangeSlider(
+                        value = audio.trimStartMs.toFloat().coerceIn(0f, safeDuration - 500f)..audio.trimEndMs.toFloat().coerceIn(500f, safeDuration),
+                        onValueChange = { range ->
+                            onAudioTrimAndFadesChange(audio.id, range.start.toLong(), range.endInclusive.toLong(), null, null)
+                        },
+                        valueRange = 0f..safeDuration,
+                        colors = SliderDefaults.colors(thumbColor = VividMagenta, activeTrackColor = VividMagenta)
+                    )
+                    Text("تلاشي الدخول: ${audio.fadeInMs / 1000f}s", color = StudioTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Slider(
+                        value = audio.fadeInMs.toFloat().coerceIn(0f, audio.effectiveDurationMs.toFloat()),
+                        onValueChange = { onAudioTrimAndFadesChange(audio.id, null, null, it.toLong(), null) },
+                        valueRange = 0f..audio.effectiveDurationMs.coerceAtLeast(500L).toFloat(),
+                        colors = SliderDefaults.colors(thumbColor = VividMagenta, activeTrackColor = VividMagenta)
+                    )
+                    Text("تلاشي الخروج: ${audio.fadeOutMs / 1000f}s", color = StudioTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Slider(
+                        value = audio.fadeOutMs.toFloat().coerceIn(0f, audio.effectiveDurationMs.toFloat()),
+                        onValueChange = { onAudioTrimAndFadesChange(audio.id, null, null, null, it.toLong()) },
+                        valueRange = 0f..audio.effectiveDurationMs.coerceAtLeast(500L).toFloat(),
+                        colors = SliderDefaults.colors(thumbColor = VividMagenta, activeTrackColor = VividMagenta)
                     )
                 }
             }

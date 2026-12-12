@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.example.ui.viewmodel.EditorPanelTab
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,6 +97,7 @@ fun EditorScreen(
     val statusToast by viewModel.statusToast.collectAsStateWithLifecycle()
 
     var showExportSheet by remember { mutableStateOf(false) }
+    var showToolsSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(projectId) {
@@ -267,55 +275,51 @@ fun EditorScreen(
                 }
             )
 
-            // Bottom Tool Deck (Timeline / Color LUT / Canva Text / Audio / AI)
-            EditorToolDeck(
-                activeTab = activeTab,
-                project = currentProject,
-                selectedClip = selectedClip,
-                isOnline = isOnline,
-                aiTaskState = aiTaskState,
-                onSelectTab = { viewModel.selectTab(it) },
-                onImportMainMedia = {
-                    mainMediaPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                    )
-                },
-                onImportPipMedia = {
-                    pipMediaPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                    )
-                },
-                onImportAudio = {
-                    audioPicker.launch(arrayOf("audio/*"))
-                },
-                onSplitClip = { viewModel.splitSelectedClipAtPlayhead() },
-                onTrimClip = { start, end -> viewModel.trimSelectedClip(start, end) },
-                onSpeedChange = { viewModel.updateSelectedClipSpeed(it) },
-                onRotate90 = { viewModel.rotateSelectedClip90() },
-                onToggleMuteClip = { viewModel.toggleSelectedClipMute() },
-                onSetTransition = { viewModel.setSelectedClipTransition(it) },
-                onMoveClip = { viewModel.moveSelectedClip(it) },
-                onDuplicateClip = { viewModel.duplicateSelectedClip() },
-                onDeleteClip = { viewModel.deleteSelectedClip() },
-                onSetAspectRatio = { viewModel.setAspectRatio(it) },
-                onApplyPreset = { viewModel.applyColorPresetToSelected(it) },
-                onApplyGrade = { grade, all -> viewModel.applyColorGradeToSelected(grade, all) },
-                onAddText = { text, preset -> viewModel.addTextOverlay(text, preset) },
-                onDeleteText = { viewModel.deleteTextOverlay(it) },
-                onAddSticker = { label, key -> viewModel.addStickerBadge(label, key) },
-                onDeleteSticker = { viewModel.deleteSticker(it) },
-                onDeletePip = { viewModel.deleteOverlayPip(it) },
-                onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
-                onToggleAudioMute = { viewModel.toggleAudioMute(it) },
-                onDeleteAudio = { viewModel.deleteAudioClip(it) },
-                onRequestAiColor = { prompt, analyze -> viewModel.requestAiColorSuggestion(prompt, analyze) },
-                onRequestAiCaptions = { topic -> viewModel.requestAiCaptions(topic) },
-                onApplyAiCaptions = { lines -> viewModel.applyAiCaptionsToTimeline(lines) },
-                onDismissAiResult = { viewModel.dismissAiResult() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(0.62f)
-            )
+            // Compact tool launcher: each category opens in its own focused window.
+            Column(
+                modifier = Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(EditorPanelTab.TIMELINE, EditorPanelTab.COLOR, EditorPanelTab.TEXT_CANVA, EditorPanelTab.AUDIO, EditorPanelTab.AI_TOOLS).forEach { tab ->
+                        FilterChip(selected = activeTab == tab, onClick = { viewModel.selectTab(tab); showToolsSheet = true }, label = { Text(tab.arabicTitle, maxLines = 1) })
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { showToolsSheet = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = StudioVoid)) { Text("فتح نافذة الأدوات", fontWeight = FontWeight.Bold) }
+                    Button(onClick = { val muteOriginal = currentProject.timeline.mainClips.any { !it.isMuted }; viewModel.setAllVideoAudioMuted(muteOriginal) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = StudioSurfaceBright, contentColor = StudioTextPrimary)) {
+                        Text(if (currentProject.timeline.mainClips.any { !it.isMuted }) "كتم صوت الفيديو" else "تشغيل الصوت الأصلي", maxLines = 1)
+                    }
+                }
+            }
+            if (showToolsSheet) {
+                ModalBottomSheet(onDismissRequest = { showToolsSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = StudioBackground, contentColor = StudioTextPrimary) {
+                    Column(modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(bottom = 18.dp)) {
+                        Text(text = "نافذة " + activeTab.arabicTitle, style = MaterialTheme.typography.titleLarge, color = ElectricCyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                        EditorToolDeck(
+                            activeTab = activeTab, project = currentProject, selectedClip = selectedClip, isOnline = isOnline, aiTaskState = aiTaskState,
+                            onSelectTab = { viewModel.selectTab(it) },
+                            onImportMainMedia = { mainMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                            onImportPipMedia = { pipMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                            onImportAudio = { audioPicker.launch(arrayOf("audio/*")) },
+                            onSplitClip = { viewModel.splitSelectedClipAtPlayhead() },
+                            onTrimClip = { start, end -> viewModel.trimSelectedClip(start, end) },
+                            onSpeedChange = { viewModel.updateSelectedClipSpeed(it) }, onRotate90 = { viewModel.rotateSelectedClip90() },
+                            onToggleMuteClip = { viewModel.toggleSelectedClipMute() }, onSetTransition = { viewModel.setSelectedClipTransition(it) },
+                            onMoveClip = { viewModel.moveSelectedClip(it) }, onDuplicateClip = { viewModel.duplicateSelectedClip() }, onDeleteClip = { viewModel.deleteSelectedClip() },
+                            onSetAspectRatio = { viewModel.setAspectRatio(it) }, onApplyPreset = { viewModel.applyColorPresetToSelected(it) },
+                            onApplyGrade = { grade, all -> viewModel.applyColorGradeToSelected(grade, all) },
+                            onAddText = { text, preset -> viewModel.addTextOverlay(text, preset) }, onDeleteText = { viewModel.deleteTextOverlay(it) },
+                            onAddSticker = { label, key -> viewModel.addStickerBadge(label, key) }, onDeleteSticker = { viewModel.deleteSticker(it) },
+                            onDeletePip = { viewModel.deleteOverlayPip(it) }, onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
+                            onToggleAudioMute = { viewModel.toggleAudioMute(it) }, onDeleteAudio = { viewModel.deleteAudioClip(it) },
+                            onRequestAiColor = { prompt, analyze -> viewModel.requestAiColorSuggestion(prompt, analyze) },
+                            onRequestAiCaptions = { topic -> viewModel.requestAiCaptions(topic) }, onApplyAiCaptions = { lines -> viewModel.applyAiCaptionsToTimeline(lines) },
+                            onDismissAiResult = { viewModel.dismissAiResult() }, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
         }
     }
 

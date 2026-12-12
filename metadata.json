@@ -1,0 +1,6 @@
+{
+  "name": "ASYA Video Editor Pro",
+  "description": "Professional multi-track Android video editor combining timeline editing, color grading, filters, canvas graphics, offline editing tools, and AI creative assistance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

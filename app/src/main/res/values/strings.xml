@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">ASYA Video Editor Pro</string>
+    <string name="studio_tagline">استوديو المونتاج المتكامل</string>
+    <string name="offline_ready">جاهز بدون إنترنت</string>
+    <string name="online_ai_ready">الذكاء الاصطناعي متصل</string>
+    <string name="offline_ai_notice">أدوات المونتاج تعمل بدون إنترنت. اتصل بالإنترنت لتفعيل مساعد الذكاء الاصطناعي.</string>
+    <string name="new_project">مشروع جديد</string>
+    <string name="import_media">استيراد فيديو أو صور</string>
+    <string name="add_audio">إضافة صوت / موسيقى</string>
+    <string name="export_video">تصدير الفيديو</string>
+    <string name="nav_studio">الاستوديو</string>
+    <string name="nav_templates">القوالب</string>
+    <string name="nav_ai">مساعد AI</string>
+    <string name="cd_play_pause">تشغيل أو إيقاف المعاينة</string>
+    <string name="cd_back">رجوع</string>
+    <string name="cd_export">تصدير الفيديو النهائي</string>
+    <string name="cd_split_clip">قص المقطع عند المؤشر</string>
+    <string name="cd_delete_clip">حذف المقطع المحدد</string>
+    <string name="cd_hero_banner">خلفية استوديو ASYA</string>
+</resources>

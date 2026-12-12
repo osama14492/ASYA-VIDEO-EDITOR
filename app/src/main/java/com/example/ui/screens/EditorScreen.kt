@@ -1,0 +1,342 @@
+package com.example.ui.screens
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.util.UnstableApi
+import com.example.R
+import com.example.media.AsyaMediaEngine
+import com.example.ui.components.EditorToolDeck
+import com.example.ui.components.ExportBottomSheet
+import com.example.ui.components.MultiTrackTimeline
+import com.example.ui.components.VideoPreviewMonitor
+import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.EmeraldReady
+import com.example.ui.theme.StudioBackground
+import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.StudioTextPrimary
+import com.example.ui.theme.StudioTextSecondary
+import com.example.ui.theme.StudioVoid
+import com.example.ui.viewmodel.EditorViewModel
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+fun EditorScreen(
+    projectId: String,
+    onNavigateBack: () -> Unit,
+    viewModel: EditorViewModel = viewModel()
+) {
+    val context = LocalContext.current
+    val project by viewModel.project.collectAsStateWithLifecycle()
+    val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
+    val selectedClipId by viewModel.selectedClipId.collectAsStateWithLifecycle()
+    val selectedTextId by viewModel.selectedTextId.collectAsStateWithLifecycle()
+    val selectedAudioId by viewModel.selectedAudioId.collectAsStateWithLifecycle()
+    val playheadMs by viewModel.playheadMs.collectAsStateWithLifecycle()
+    val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
+    val timelineZoom by viewModel.timelineZoom.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val aiTaskState by viewModel.aiTaskState.collectAsStateWithLifecycle()
+    val exportState by viewModel.exportState.collectAsStateWithLifecycle()
+    val defaultSettings by viewModel.defaultExportSettings.collectAsStateWithLifecycle()
+    val statusToast by viewModel.statusToast.collectAsStateWithLifecycle()
+
+    var showExportSheet by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(projectId) {
+        viewModel.loadProject(projectId)
+    }
+
+    LaunchedEffect(statusToast) {
+        statusToast?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearToast()
+        }
+    }
+
+    BackHandler {
+        viewModel.pausePlayback()
+        onNavigateBack()
+    }
+
+    val mainMediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
+    ) { uris ->
+        viewModel.importMainMedia(uris)
+    }
+
+    val pipMediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) viewModel.importOverlayPipMedia(uri)
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importAudioTrack(uri)
+    }
+
+    Scaffold(
+        containerColor = StudioBackground,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { _ ->
+        val currentProject = project
+        if (currentProject == null) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = ElectricCyan)
+            }
+            return@Scaffold
+        }
+
+        val selectedClip = currentProject.timeline.mainClips.firstOrNull { it.id == selectedClipId }
+            ?: currentProject.timeline.mainClips.firstOrNull()
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            // Top Pro Editor App Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(StudioSurface)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(
+                        onClick = {
+                            viewModel.pausePlayback()
+                            onNavigateBack()
+                        },
+                        modifier = Modifier.testTag("editor_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                            tint = StudioTextPrimary
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = currentProject.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = StudioTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isOnline) "AI متصل" else "وضع أوفلاين",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isOnline) ElectricCyan else EmeraldReady
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { viewModel.undo() },
+                        enabled = viewModel.canUndo()
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = "تراجع",
+                            tint = if (viewModel.canUndo()) StudioTextPrimary else StudioTextSecondary.copy(alpha = 0.35f)
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.redo() },
+                        enabled = viewModel.canRedo()
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Redo,
+                            contentDescription = "إعادة",
+                            tint = if (viewModel.canRedo()) StudioTextPrimary else StudioTextSecondary.copy(alpha = 0.35f)
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Button(
+                        onClick = { showExportSheet = true },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ElectricCyan,
+                            contentColor = StudioVoid
+                        ),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .testTag("editor_export_button")
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.cd_export), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("تصدير", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // Video Preview Monitor
+            VideoPreviewMonitor(
+                project = currentProject,
+                playheadMs = playheadMs,
+                isPlaying = isPlaying,
+                selectedTextId = selectedTextId,
+                onSelectText = { viewModel.selectTextOverlay(it) },
+                onDragText = { id, x, y -> viewModel.updateTextPosition(id, x, y) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.38f)
+            )
+
+            // Multi-Track Timeline
+            MultiTrackTimeline(
+                project = currentProject,
+                playheadMs = playheadMs,
+                isPlaying = isPlaying,
+                timelineZoom = timelineZoom,
+                selectedClipId = selectedClip?.id,
+                selectedTextId = selectedTextId,
+                selectedAudioId = selectedAudioId,
+                onTogglePlay = { viewModel.togglePlayback() },
+                onSeekMs = { viewModel.seekTo(it) },
+                onZoomChange = { viewModel.setTimelineZoom(it) },
+                onSelectClip = { viewModel.selectClip(it) },
+                onSelectText = { viewModel.selectTextOverlay(it) },
+                onSelectAudio = { viewModel.selectAudioClip(it) },
+                onAddMainClip = {
+                    mainMediaPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
+                }
+            )
+
+            // Bottom Tool Deck (Timeline / Color LUT / Canva Text / Audio / AI)
+            EditorToolDeck(
+                activeTab = activeTab,
+                project = currentProject,
+                selectedClip = selectedClip,
+                isOnline = isOnline,
+                aiTaskState = aiTaskState,
+                onSelectTab = { viewModel.selectTab(it) },
+                onImportMainMedia = {
+                    mainMediaPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
+                },
+                onImportPipMedia = {
+                    pipMediaPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
+                },
+                onImportAudio = {
+                    audioPicker.launch(arrayOf("audio/*"))
+                },
+                onSplitClip = { viewModel.splitSelectedClipAtPlayhead() },
+                onTrimClip = { start, end -> viewModel.trimSelectedClip(start, end) },
+                onSpeedChange = { viewModel.updateSelectedClipSpeed(it) },
+                onRotate90 = { viewModel.rotateSelectedClip90() },
+                onToggleMuteClip = { viewModel.toggleSelectedClipMute() },
+                onSetTransition = { viewModel.setSelectedClipTransition(it) },
+                onMoveClip = { viewModel.moveSelectedClip(it) },
+                onDuplicateClip = { viewModel.duplicateSelectedClip() },
+                onDeleteClip = { viewModel.deleteSelectedClip() },
+                onSetAspectRatio = { viewModel.setAspectRatio(it) },
+                onApplyPreset = { viewModel.applyColorPresetToSelected(it) },
+                onApplyGrade = { grade, all -> viewModel.applyColorGradeToSelected(grade, all) },
+                onAddText = { text, preset -> viewModel.addTextOverlay(text, preset) },
+                onDeleteText = { viewModel.deleteTextOverlay(it) },
+                onAddSticker = { label, key -> viewModel.addStickerBadge(label, key) },
+                onDeleteSticker = { viewModel.deleteSticker(it) },
+                onDeletePip = { viewModel.deleteOverlayPip(it) },
+                onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
+                onToggleAudioMute = { viewModel.toggleAudioMute(it) },
+                onDeleteAudio = { viewModel.deleteAudioClip(it) },
+                onRequestAiColor = { prompt, analyze -> viewModel.requestAiColorSuggestion(prompt, analyze) },
+                onRequestAiCaptions = { topic -> viewModel.requestAiCaptions(topic) },
+                onApplyAiCaptions = { lines -> viewModel.applyAiCaptionsToTimeline(lines) },
+                onDismissAiResult = { viewModel.dismissAiResult() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.62f)
+            )
+        }
+    }
+
+    if (showExportSheet) {
+        ExportBottomSheet(
+            initialSettings = defaultSettings,
+            exportState = exportState,
+            onStartExport = { viewModel.startExport(it) },
+            onCancelExport = { viewModel.cancelExport() },
+            onShareExport = { path ->
+                runCatching {
+                    val intent = AsyaMediaEngine.buildShareIntent(context, path)
+                    context.startActivity(android.content.Intent.createChooser(intent, "مشاركة الفيديو"))
+                }.onFailure {
+                    Toast.makeText(context, "تعذر فتح قائمة المشاركة", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = {
+                viewModel.resetExportState()
+                showExportSheet = false
+            }
+        )
+    }
+}

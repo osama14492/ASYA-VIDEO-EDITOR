@@ -338,6 +338,7 @@ fun EditorScreen(
                             onAddText = { text, preset -> viewModel.addTextOverlay(text, preset) }, onDeleteText = { viewModel.deleteTextOverlay(it) },
                             onAddSticker = { label, key -> viewModel.addStickerBadge(label, key) }, onDeleteSticker = { viewModel.deleteSticker(it) },
                             onDeletePip = { viewModel.deleteOverlayPip(it) }, onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
+                            onAudioTrimAndFadesChange = { id, start, end, fadeIn, fadeOut -> viewModel.updateAudioTrimAndFades(id, start, end, fadeIn, fadeOut) },
                             onToggleAudioMute = { viewModel.toggleAudioMute(it) }, onDeleteAudio = { viewModel.deleteAudioClip(it) },
                             onRequestAiColor = { prompt, analyze -> viewModel.requestAiColorSuggestion(prompt, analyze) },
                             onRequestAiCaptions = { topic -> viewModel.requestAiCaptions(topic) }, onApplyAiCaptions = { lines -> viewModel.applyAiCaptionsToTimeline(lines) },

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.widget.Toast
+import java.nio.charset.StandardCharsets
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -136,6 +137,18 @@ fun EditorScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.importAudioTrack(uri)
+    }
+
+    val subtitlePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }
+                    ?: error("تعذر فتح ملف الترجمة")
+            }.onSuccess(viewModel::importSrtSubtitles)
+             .onFailure { Toast.makeText(context, "تعذر قراءة ملف SRT", Toast.LENGTH_LONG).show() }
+        }
     }
 
     Scaffold(
@@ -300,6 +313,15 @@ fun EditorScreen(
                 ModalBottomSheet(onDismissRequest = { showToolsSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = StudioBackground, contentColor = StudioTextPrimary) {
                     Column(modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(bottom = 18.dp)) {
                         Text(text = "نافذة " + activeTab.arabicTitle, style = MaterialTheme.typography.titleLarge, color = ElectricCyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                        if (activeTab == EditorPanelTab.TEXT_CANVA) {
+                            Button(
+                                onClick = { subtitlePicker.launch(arrayOf("application/x-subrip", "text/plain", "*/*")) },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = StudioSurfaceBright, contentColor = ElectricCyan)
+                            ) {
+                                Text("استيراد ترجمة SRT من الجهاز")
+                            }
+                        }
                         EditorToolDeck(
                             activeTab = activeTab, project = currentProject, selectedClip = selectedClip, isOnline = isOnline, aiTaskState = aiTaskState,
                             onSelectTab = { viewModel.selectTab(it) },

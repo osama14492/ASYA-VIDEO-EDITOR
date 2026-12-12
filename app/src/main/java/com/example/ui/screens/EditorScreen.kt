@@ -295,7 +295,7 @@ fun EditorScreen(
             }
             if (showToolsSheet) {
                 ModalBottomSheet(onDismissRequest = { showToolsSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = StudioBackground, contentColor = StudioTextPrimary) {
-                    Column(modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(bottom = 18.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(bottom = 18.dp)) {
                         Text(text = "نافذة " + activeTab.arabicTitle, style = MaterialTheme.typography.titleLarge, color = ElectricCyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
                         EditorToolDeck(
                             activeTab = activeTab, project = currentProject, selectedClip = selectedClip, isOnline = isOnline, aiTaskState = aiTaskState,
@@ -316,7 +316,7 @@ fun EditorScreen(
                             onToggleAudioMute = { viewModel.toggleAudioMute(it) }, onDeleteAudio = { viewModel.deleteAudioClip(it) },
                             onRequestAiColor = { prompt, analyze -> viewModel.requestAiColorSuggestion(prompt, analyze) },
                             onRequestAiCaptions = { topic -> viewModel.requestAiCaptions(topic) }, onApplyAiCaptions = { lines -> viewModel.applyAiCaptionsToTimeline(lines) },
-                            onDismissAiResult = { viewModel.dismissAiResult() }, modifier = Modifier.fillMaxWidth()
+                            onDismissAiResult = { viewModel.dismissAiResult() }, modifier = Modifier.fillMaxWidth().heightIn(min = 400.dp, max = 580.dp)
                         )
                     }
                 }

@@ -213,6 +213,54 @@ fun VideoPreviewMonitor(
         }
     }
 
+    // Keep a synchronized preview player for every external A1 audio clip.
+    val audioPreviewPlayers = remember(project.timeline.audioClips.map { it.id }) {
+        project.timeline.audioClips.associate { clip ->
+            val item = MediaItem.Builder()
+                .setUri(Uri.parse(clip.uriString))
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(clip.trimStartMs)
+                        .setEndPositionMs(clip.trimEndMs.coerceAtLeast(clip.trimStartMs + 500L))
+                        .build()
+                )
+                .build()
+            clip.id to ExoPlayer.Builder(context).build().apply {
+                setMediaItem(item)
+                prepare()
+            }
+        }
+    }
+
+    DisposableEffect(audioPreviewPlayers) {
+        onDispose { audioPreviewPlayers.values.forEach { it.release() } }
+    }
+
+    LaunchedEffect(audioPreviewPlayers, project.timeline.audioClips, playheadMs, isPlaying) {
+        project.timeline.audioClips.forEach { clip ->
+            val player = audioPreviewPlayers[clip.id] ?: return@forEach
+            val offsetMs = playheadMs - clip.startOffsetMs
+            val active = !clip.isMuted && offsetMs >= 0L && offsetMs < clip.effectiveDurationMs
+            if (active) {
+                if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                if (kotlin.math.abs(player.currentPosition - offsetMs) > 140L) {
+                    player.seekTo(offsetMs.coerceAtLeast(0L))
+                }
+                val fadeInGain = if (clip.fadeInMs > 0L) {
+                    (offsetMs.toFloat() / clip.fadeInMs).coerceIn(0f, 1f)
+                } else 1f
+                val remainingMs = clip.effectiveDurationMs - offsetMs
+                val fadeOutGain = if (clip.fadeOutMs > 0L) {
+                    (remainingMs.toFloat() / clip.fadeOutMs).coerceIn(0f, 1f)
+                } else 1f
+                player.volume = (clip.volume * minOf(fadeInGain, fadeOutGain)).coerceIn(0f, 1f)
+                player.playWhenReady = isPlaying
+            } else {
+                player.playWhenReady = false
+            }
+        }
+    }
+
     var loadedClipKey by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(activeClip?.id, activeClip?.uriString, activeClip?.trimStartMs, activeClip?.trimEndMs) {

@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -281,7 +282,7 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(EditorPanelTab.TIMELINE, EditorPanelTab.COLOR, EditorPanelTab.TEXT_CANVA, EditorPanelTab.AUDIO, EditorPanelTab.AI_TOOLS).forEach { tab ->
                         FilterChip(selected = activeTab == tab, onClick = { viewModel.selectTab(tab); showToolsSheet = true }, label = { Text(tab.arabicTitle, maxLines = 1) })
                     }

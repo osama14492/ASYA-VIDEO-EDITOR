@@ -41,3 +41,13 @@
 - تحويل التوقيتات إلى طبقات ترجمة مستقلة على المسار T1 مع الحفاظ على توقيت البداية والنهاية وتعدد الأسطر.
 - يعمل استيراد SRT دون اتصال بالإنترنت؛ يدعم الفواصل العشرية بالفاصلة أو النقطة، ويرتب المقاطع حسب وقت البداية.
 - التحقق العملي من ملفات SRT والتصدير النهائي ما زال مطلوباً على جهاز Android فعلي.
+
+
+## v1.6 — Audio editing and export correction
+
+- Added per-track audio trimming with start/end range controls.
+- Added adjustable audio fade-in and fade-out durations alongside volume and mute.
+- Connected the new controls to the saved project timeline and export pipeline.
+- Corrected main-video export duration to respect the selected trim range instead of the full source duration.
+- AI work remains deferred until the offline editing, timeline, audio, subtitles, and export foundations are complete.
+- Automated unit tests and APK build are run by GitHub Actions; real-device validation is still required.

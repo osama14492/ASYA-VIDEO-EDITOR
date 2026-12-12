@@ -51,3 +51,11 @@
 - Corrected main-video export duration to respect the selected trim range instead of the full source duration.
 - AI work remains deferred until the offline editing, timeline, audio, subtitles, and export foundations are complete.
 - Automated unit tests and APK build are run by GitHub Actions; real-device validation is still required.
+
+
+## v1.7 — Timeline interaction and validation
+
+- Added drag-and-drop reordering for main V1 clips; the new order is saved through the existing project repository and participates in Undo/Redo.
+- Expanded CI unit-test execution to run the complete local unit-test suite instead of a single hard-coded test class.
+- Added automated SRT parser coverage for comma/dot millisecond separators, multiline Arabic captions, sorting, and malformed cues.
+- This release does not claim that video transitions, reverse playback, audio recording/noise reduction, or video-in-video export are complete. Those still require implementation and validation before they can be marked as finished.

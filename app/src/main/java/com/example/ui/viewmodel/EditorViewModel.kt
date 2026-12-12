@@ -395,6 +395,21 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun moveMainClip(fromIndex: Int, toIndex: Int) {
+        val current = _project.value ?: return
+        val clips = current.timeline.mainClips
+        if (fromIndex !in clips.indices || toIndex !in clips.indices || fromIndex == toIndex) return
+        val movingId = clips[fromIndex].id
+        mutateProject { proj ->
+            val reordered = proj.timeline.mainClips.toMutableList()
+            val item = reordered.removeAt(fromIndex)
+            reordered.add(toIndex.coerceIn(0, reordered.size), item)
+            proj.copy(timeline = proj.timeline.copy(mainClips = reordered))
+        }
+        _selectedClipId.value = movingId
+        _statusToast.value = "تم تغيير ترتيب المقطع بالسحب"
+    }
+
     fun moveSelectedClip(direction: Int) {
         val clipId = _selectedClipId.value ?: return
         mutateProject { proj ->

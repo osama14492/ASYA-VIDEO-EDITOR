@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import coil.compose.rememberAsyncImagePainter
 import com.example.R
 import com.example.core.TimecodeFormatter
@@ -100,6 +102,7 @@ fun MultiTrackTimeline(
     onSelectText: (String) -> Unit,
     onSelectAudio: (String) -> Unit,
     onAddMainClip: () -> Unit,
+    onMoveMainClip: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pxPerSecDp = (46f * timelineZoom).dp
@@ -284,14 +287,17 @@ fun MultiTrackTimeline(
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            project.timeline.mainClips.forEach { clip ->
+                            project.timeline.mainClips.forEachIndexed { index, clip ->
                                 val widthDp = ((clip.effectiveDurationMs / 1000f) * pxPerSecDp.value).dp
                                     .coerceAtLeast(48.dp)
                                 VideoClipBlock(
                                     clip = clip,
                                     widthDp = widthDp,
                                     selected = clip.id == selectedClipId,
-                                    onClick = { onSelectClip(clip.id) }
+                                    index = index,
+                                    lastIndex = project.timeline.mainClips.lastIndex,
+                                    onClick = { onSelectClip(clip.id) },
+                                    onMoveTo = { target -> onMoveMainClip(index, target) }
                                 )
                             }
                             Surface(
@@ -422,11 +428,29 @@ private fun VideoClipBlock(
     clip: VideoClip,
     widthDp: Dp,
     selected: Boolean,
-    onClick: () -> Unit
+    index: Int,
+    lastIndex: Int,
+    onClick: () -> Unit,
+    onMoveTo: (Int) -> Unit
 ) {
     val borderColor = if (selected) ElectricCyan else StudioOutline
+    val blockWidthPx = with(LocalDensity.current) { widthDp.toPx() }.coerceAtLeast(1f)
     Box(
         modifier = Modifier
+            .pointerInput(index, lastIndex, blockWidthPx) {
+                var dragDistanceX = 0f
+                detectDragGestures(
+                    onDragEnd = {
+                        val steps = (dragDistanceX / blockWidthPx).roundToInt()
+                        if (steps != 0) onMoveTo((index + steps).coerceIn(0, lastIndex))
+                    },
+                    onDragCancel = { dragDistanceX = 0f },
+                    onDrag = { change, amount ->
+                        dragDistanceX += amount.x
+                        change.consume()
+                    }
+                )
+            }
             .width(widthDp)
             .fillMaxHeight()
             .padding(end = 2.dp)

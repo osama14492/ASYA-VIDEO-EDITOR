@@ -33,6 +33,7 @@ import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -180,7 +181,7 @@ object AsyaMediaEngine {
         val sizeEffect: Effect = Presentation.createForShortSide(targetHeight)
 
         val compositionEffects = mutableListOf(presentationEffect, sizeEffect)
-        val overlays = mutableListOf<BitmapOverlay>()
+        val overlays = mutableListOf<TextureOverlay>()
 
         project.timeline.textOverlays.forEach { item ->
             overlays += TimedBitmapOverlay(

@@ -18,6 +18,7 @@ class StudioPreferencesRepository(private val context: Context) {
         val DEFAULT_FPS = intPreferencesKey("default_fps")
         val USE_HEVC = booleanPreferencesKey("use_hevc")
         val SHOW_SAFE_GUIDES = booleanPreferencesKey("show_safe_guides")
+        val HAS_SEEDED_STARTER = booleanPreferencesKey("has_seeded_starter")
     }
 
     val exportSettings: Flow<ExportSettings> = context.studioDataStore.data.map { prefs ->
@@ -32,6 +33,10 @@ class StudioPreferencesRepository(private val context: Context) {
         prefs[Keys.SHOW_SAFE_GUIDES] ?: true
     }
 
+    val hasSeededStarter: Flow<Boolean> = context.studioDataStore.data.map { prefs ->
+        prefs[Keys.HAS_SEEDED_STARTER] ?: false
+    }
+
     suspend fun updateExportSettings(resolutionLabel: String, fps: Int, useHevc: Boolean) {
         context.studioDataStore.edit { prefs ->
             prefs[Keys.DEFAULT_RESOLUTION] = resolutionLabel
@@ -43,6 +48,12 @@ class StudioPreferencesRepository(private val context: Context) {
     suspend fun setShowSafeGuides(enabled: Boolean) {
         context.studioDataStore.edit { prefs ->
             prefs[Keys.SHOW_SAFE_GUIDES] = enabled
+        }
+    }
+
+    suspend fun markStarterSeeded() {
+        context.studioDataStore.edit { prefs ->
+            prefs[Keys.HAS_SEEDED_STARTER] = true
         }
     }
 }

@@ -10,6 +10,7 @@ import com.example.data.local.StudioPreferencesRepository
 import com.example.data.model.AspectRatioPreset
 import com.example.data.model.ExportSettings
 import com.example.data.model.StudioTemplate
+import com.example.data.model.StudioTemplates
 import com.example.data.repository.ProjectModel
 import com.example.data.repository.ProjectRepository
 import com.example.media.MediaMetadataHelper
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -36,6 +38,21 @@ class StudioHomeViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val alreadySeeded = prefsRepo.hasSeededStarter.first()
+            if (!alreadySeeded) {
+                val existing = repository.observeAllProjects().first()
+                if (existing.isEmpty()) {
+                    StudioTemplates.all.take(2).forEach { tpl ->
+                        repository.createFromTemplate(tpl)
+                    }
+                }
+                prefsRepo.markStarterSeeded()
+            }
+        }
+    }
 
     fun createNewProject(
         title: String,

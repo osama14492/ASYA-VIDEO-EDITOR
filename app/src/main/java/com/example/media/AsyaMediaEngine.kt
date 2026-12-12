@@ -169,8 +169,11 @@ object AsyaMediaEngine {
             sequences.add(audioSequence)
         }
 
+        // Media3 sizes output by its short side, preserving the selected project aspect ratio.
+        // This produces 2560x1440 for landscape 2K and 1440x2560 for portrait 2K.
         val targetHeight = when (project.resolutionLabel) {
             "4K" -> 2160
+            "2K" -> 1440
             "720p" -> 720
             else -> 1080
         }

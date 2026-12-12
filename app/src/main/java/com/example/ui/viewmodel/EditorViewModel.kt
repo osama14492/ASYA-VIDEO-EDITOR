@@ -582,6 +582,32 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updateAudioTrimAndFades(
+        audioId: String,
+        trimStartMs: Long? = null,
+        trimEndMs: Long? = null,
+        fadeInMs: Long? = null,
+        fadeOutMs: Long? = null
+    ) {
+        mutateProject(recordUndo = false) { proj ->
+            val updated = proj.timeline.audioClips.map { audio ->
+                if (audio.id != audioId) audio else {
+                    val minEnd = (audio.sourceDurationMs).coerceAtLeast(500L)
+                    val start = (trimStartMs ?: audio.trimStartMs).coerceIn(0L, minEnd - 500L)
+                    val end = (trimEndMs ?: audio.trimEndMs).coerceIn(start + 500L, minEnd)
+                    val duration = end - start
+                    audio.copy(
+                        trimStartMs = start,
+                        trimEndMs = end,
+                        fadeInMs = (fadeInMs ?: audio.fadeInMs).coerceIn(0L, duration),
+                        fadeOutMs = (fadeOutMs ?: audio.fadeOutMs).coerceIn(0L, duration)
+                    )
+                }
+            }
+            proj.copy(timeline = proj.timeline.copy(audioClips = updated))
+        }
+    }
+
     fun setAllVideoAudioMuted(muted: Boolean) {
         mutateProject { proj ->
             proj.copy(

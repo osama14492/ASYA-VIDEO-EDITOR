@@ -10,14 +10,19 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import androidx.media3.common.C
 import androidx.media3.common.Effect
+import androidx.media3.common.OverlaySettings
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -36,6 +41,8 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.example.data.model.ClipMediaType
 import com.example.data.model.ExportSettings
+import com.example.data.model.OverlayClip
+import com.example.data.model.StickerOverlayClip
 import com.example.data.model.TextOverlayClip
 import com.example.data.repository.ProjectModel
 import kotlinx.coroutines.channels.awaitClose
@@ -60,7 +67,7 @@ sealed interface ExportProgressState {
 @UnstableApi
 object AsyaMediaEngine {
 
-    fun buildComposition(project: ProjectModel): Composition? {
+    fun buildComposition(context: Context, project: ProjectModel): Composition? {
         val mainClips = project.timeline.mainClips
         if (mainClips.isEmpty()) return null
 
@@ -95,11 +102,17 @@ object AsyaMediaEngine {
 
             EditedMediaItem.Builder(mediaItemBuilder.build())
                 .apply {
-                    if (clip.mediaType == ClipMediaType.IMAGE) {
-                        setFrameRate(project.fps)
-                    } else {
+                    setFrameRate(project.fps)
+                    if (clip.mediaType == ClipMediaType.VIDEO) {
                         setDurationUs(clip.sourceDurationMs * 1000L)
                         if (clip.isMuted) setRemoveAudio(true)
+                        if (clip.speed != 1.0f) {
+                            val clipSpeed = clip.speed.coerceIn(0.25f, 4.0f)
+                            setSpeed(object : SpeedProvider {
+                                override fun getSpeed(timeUs: Long): Float = clipSpeed
+                                override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
+                            })
+                        }
                     }
                     setEffects(Effects(audioProcessors, videoEffects))
                 }
@@ -108,30 +121,40 @@ object AsyaMediaEngine {
 
         val mainSequence = EditedMediaItemSequence.Builder(editedVideoItems).build()
 
-        val activeAudio = project.timeline.audioClips.filter { !it.isMuted }
         val sequences = mutableListOf(mainSequence)
 
-        if (activeAudio.isNotEmpty()) {
-            val audioItems = activeAudio.map { audio ->
-                val item = MediaItem.Builder()
-                    .setUri(Uri.parse(audio.uriString))
-                    .setClippingConfiguration(
-                        MediaItem.ClippingConfiguration.Builder()
-                            .setStartPositionMs(audio.trimStartMs)
-                            .setEndPositionMs(audio.trimEndMs.coerceAtLeast(audio.trimStartMs + 500L))
-                            .build()
-                    )
-                    .build()
-                EditedMediaItem.Builder(item)
-                    .setDurationUs(audio.sourceDurationMs * 1000L)
-                    .setRemoveVideo(true)
-                    .build()
-            }
-            sequences.add(
-                EditedMediaItemSequence.Builder(audioItems)
-                    .setIsLooping(false)
-                    .build()
-            )
+        // Every A1 clip is its own parallel audio sequence so its timeline offset is preserved.
+        project.timeline.audioClips.filter { !it.isMuted }.forEach { audio ->
+            val item = MediaItem.Builder()
+                .setUri(Uri.parse(audio.uriString))
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(audio.trimStartMs)
+                        .setEndPositionMs(audio.trimEndMs.coerceAtLeast(audio.trimStartMs + 500L))
+                        .build()
+                )
+                .build()
+            val gain = audio.volume.coerceIn(0f, 1.5f)
+            val audioProcessors = if (gain != 1.0f) {
+                listOf(
+                    ChannelMixingAudioProcessor().apply {
+                        putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(2, 2).scaleBy(gain))
+                        putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(1, 1).scaleBy(gain))
+                    }
+                )
+            } else emptyList()
+            val editedAudio = EditedMediaItem.Builder(item)
+                .setDurationUs(audio.sourceDurationMs * 1000L)
+                .setRemoveVideo(true)
+                .setEffects(Effects(audioProcessors, emptyList()))
+                .build()
+            val audioSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+                .apply {
+                    if (audio.startOffsetMs > 0L) addGap(audio.startOffsetMs)
+                    addItem(editedAudio)
+                }
+                .build()
+            sequences.add(audioSequence)
         }
 
         val targetHeight = when (project.resolutionLabel) {
@@ -143,27 +166,128 @@ object AsyaMediaEngine {
             project.aspectRatio.ratioValue,
             Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
         )
-        val sizeEffect: Effect = Presentation.createForShortSide(targetHeight.coerceAtMost(1080))
+        val sizeEffect: Effect = Presentation.createForShortSide(targetHeight)
 
         val compositionEffects = mutableListOf(presentationEffect, sizeEffect)
-        val textOverlays = project.timeline.textOverlays
-        if (textOverlays.isNotEmpty()) {
-            val overlays = textOverlays.map { item ->
-                val bmp = renderTextOverlayBitmap(item)
-                val ndcX = (item.xNormalized * 2f - 1f).coerceIn(-0.85f, 0.85f)
-                val ndcY = (1f - item.yNormalized * 2f).coerceIn(-0.85f, 0.85f)
-                val settings = StaticOverlaySettings.Builder()
-                    .setOverlayFrameAnchor(0f, 0f)
-                    .setBackgroundFrameAnchor(ndcX, ndcY)
-                    .build()
-                BitmapOverlay.createStaticBitmapOverlay(bmp, settings)
-            }
-            compositionEffects.add(OverlayEffect(overlays))
+        val overlays = mutableListOf<BitmapOverlay>()
+
+        project.timeline.textOverlays.forEach { item ->
+            overlays += TimedBitmapOverlay(
+                bitmap = renderTextOverlayBitmap(item),
+                startMs = item.startMs,
+                endMs = item.endMs,
+                settings = createOverlaySettings(item.xNormalized, item.yNormalized, 1f, 1f)
+            )
         }
+
+        // Export still-image PIP layers. Video-in-video layers need a separate multi-video compositor.
+        project.timeline.overlayClips
+            .filter { it.mediaType == ClipMediaType.IMAGE }
+            .forEach { item ->
+                val bitmap = decodeOverlayBitmap(context, item.uriString) ?: return@forEach
+                overlays += TimedBitmapOverlay(
+                    bitmap = bitmap,
+                    startMs = item.startMs,
+                    endMs = item.endMs,
+                    settings = createOverlaySettings(item.xNormalized, item.yNormalized, item.scale, item.opacity)
+                )
+            }
+
+        project.timeline.stickerOverlays.forEach { item ->
+            overlays += TimedBitmapOverlay(
+                bitmap = renderStickerOverlayBitmap(item),
+                startMs = item.startMs,
+                endMs = item.endMs,
+                settings = createOverlaySettings(
+                    item.xNormalized,
+                    item.yNormalized,
+                    item.scale.coerceIn(0.2f, 1.5f),
+                    1f
+                )
+            )
+        }
+
+        if (overlays.isNotEmpty()) compositionEffects.add(OverlayEffect(overlays))
 
         return Composition.Builder(sequences)
             .setEffects(Effects(emptyList(), compositionEffects))
             .build()
+    }
+
+    private fun createOverlaySettings(
+        xNormalized: Float,
+        yNormalized: Float,
+        scale: Float,
+        opacity: Float
+    ): StaticOverlaySettings {
+        val ndcX = (xNormalized * 2f - 1f).coerceIn(-0.9f, 0.9f)
+        val ndcY = (1f - yNormalized * 2f).coerceIn(-0.9f, 0.9f)
+        val safeScale = scale.coerceIn(0.08f, 1.5f)
+        return StaticOverlaySettings.Builder()
+            .setOverlayFrameAnchor(0f, 0f)
+            .setBackgroundFrameAnchor(ndcX, ndcY)
+            .setScale(safeScale, safeScale)
+            .setAlphaScale(opacity.coerceIn(0f, 1f))
+            .build()
+    }
+
+    private fun decodeOverlayBitmap(context: Context, uriString: String): Bitmap? =
+        runCatching {
+            context.contentResolver.openInputStream(Uri.parse(uriString))?.use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()?.let { source ->
+            val maxSide = 1200
+            val largest = maxOf(source.width, source.height)
+            if (largest <= maxSide) source
+            else {
+                val ratio = maxSide.toFloat() / largest.toFloat()
+                Bitmap.createScaledBitmap(
+                    source,
+                    (source.width * ratio).toInt().coerceAtLeast(1),
+                    (source.height * ratio).toInt().coerceAtLeast(1),
+                    true
+                ).also { if (it !== source) source.recycle() }
+            }
+        }
+
+    private fun renderStickerOverlayBitmap(item: StickerOverlayClip): Bitmap {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 54f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val label = item.label.ifBlank { item.iconKey }
+        val width = (paint.measureText(label) + 64f).toInt().coerceIn(180, 1100)
+        val height = 112
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(220, 12, 18, 30) }
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 28f, 28f, background)
+        val baseline = (height / 2f) - ((paint.fontMetrics.ascent + paint.fontMetrics.descent) / 2f)
+        canvas.drawText(label, width / 2f, baseline, paint)
+        return bitmap
+    }
+
+    private class TimedBitmapOverlay(
+        private val bitmap: Bitmap,
+        private val startMs: Long,
+        private val endMs: Long,
+        private val settings: StaticOverlaySettings
+    ) : BitmapOverlay() {
+        private val hiddenBitmap = Bitmap.createBitmap(
+            bitmap.width.coerceAtLeast(1),
+            bitmap.height.coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888
+        )
+
+        override fun getBitmap(presentationTimeUs: Long): Bitmap {
+            val timeMs = presentationTimeUs / 1000L
+            return if (timeMs >= startMs && timeMs < endMs) bitmap else hiddenBitmap
+        }
+
+        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = settings
     }
 
     private fun renderTextOverlayBitmap(item: TextOverlayClip): Bitmap {
@@ -203,6 +327,7 @@ object AsyaMediaEngine {
         onTransformerCreated: (Transformer) -> Unit
     ): Flow<ExportProgressState> = callbackFlow {
         val composition = buildComposition(
+            context,
             project.copy(
                 resolutionLabel = settings.resolutionLabel,
                 fps = settings.fps

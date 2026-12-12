@@ -18,6 +18,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.audio.DefaultGainProvider
+import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import android.graphics.Bitmap
@@ -134,15 +136,22 @@ object AsyaMediaEngine {
                         .build()
                 )
                 .build()
-            val gain = audio.volume.coerceIn(0f, 1.5f)
-            val audioProcessors = if (gain != 1.0f) {
-                listOf(
-                    ChannelMixingAudioProcessor().apply {
-                        putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(2, 2).scaleBy(gain))
-                        putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(1, 1).scaleBy(gain))
-                    }
-                )
-            } else emptyList()
+            val audioDurationMs = audio.effectiveDurationMs
+            val gainProvider = DefaultGainProvider.Builder(audio.volume.coerceIn(0f, 1f)).apply {
+                val fadeIn = audio.fadeInMs.coerceIn(0L, audioDurationMs)
+                val fadeOut = audio.fadeOutMs.coerceIn(0L, audioDurationMs)
+                if (fadeIn > 0L) {
+                    addFadeAt(0L, fadeIn * 1000L, DefaultGainProvider.FADE_IN_LINEAR)
+                }
+                if (fadeOut > 0L) {
+                    addFadeAt(
+                        (audioDurationMs - fadeOut) * 1000L,
+                        fadeOut * 1000L,
+                        DefaultGainProvider.FADE_OUT_LINEAR
+                    )
+                }
+            }.build()
+            val audioProcessors = listOf(GainProcessor(gainProvider))
             val editedAudio = EditedMediaItem.Builder(item)
                 .setDurationUs(audio.sourceDurationMs * 1000L)
                 .setRemoveVideo(true)
@@ -150,6 +159,8 @@ object AsyaMediaEngine {
                 .build()
             val audioSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
                 .apply {
+                    // Media3 1.11 requires an explicit audio track when an initial gap is present.
+                    experimentalSetForceAudioTrack(true)
                     if (audio.startOffsetMs > 0L) addGap(audio.startOffsetMs)
                     addItem(editedAudio)
                 }

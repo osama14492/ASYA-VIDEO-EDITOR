@@ -14,7 +14,7 @@ object SrtSubtitleParser {
 
     fun parse(content: String): List<AiCaptionLine> {
         val normalized = content.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
-        val blocks = normalized.trim().split(Regex("\n\s*\n+"))
+        val blocks = normalized.trim().split(Regex("""\n\s*\n+"""))
         val cues = blocks.mapNotNull { block ->
             val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
             val timeIndex = lines.indexOfFirst { timestamp.containsMatchIn(it) }

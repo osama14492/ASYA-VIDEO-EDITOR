@@ -214,7 +214,7 @@ fun VideoPreviewMonitor(
     }
 
     // Keep a synchronized preview player for every external A1 audio clip.
-    val audioPreviewPlayers = remember(project.timeline.audioClips.map { it.id }) {
+    val audioPreviewPlayers = remember(project.timeline.audioClips) {
         project.timeline.audioClips.associate { clip ->
             val item = MediaItem.Builder()
                 .setUri(Uri.parse(clip.uriString))

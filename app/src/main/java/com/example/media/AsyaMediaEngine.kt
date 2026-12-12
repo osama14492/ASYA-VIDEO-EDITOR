@@ -154,7 +154,7 @@ object AsyaMediaEngine {
             }.build()
             val audioProcessors = listOf(GainProcessor(gainProvider))
             val editedAudio = EditedMediaItem.Builder(item)
-                .setDurationUs(audio.sourceDurationMs * 1000L)
+                .setDurationUs(audio.effectiveDurationMs * 1000L)
                 .setRemoveVideo(true)
                 .setEffects(Effects(audioProcessors, emptyList()))
                 .build()

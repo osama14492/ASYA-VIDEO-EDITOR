@@ -29,6 +29,7 @@ import com.example.data.repository.ProjectRepository
 import com.example.media.AsyaMediaEngine
 import com.example.media.ExportProgressState
 import com.example.media.MediaMetadataHelper
+import com.example.media.SrtSubtitleParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -690,6 +691,19 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         _aiTaskState.value = AiTaskState.Idle
         _activeTab.value = EditorPanelTab.TEXT_CANVA
         _statusToast.value = "تمت إضافة ${newOverlays.size} ترجمة إلى المسار T1"
+    }
+
+    fun importSrtSubtitles(content: String) {
+        val lines = runCatching { SrtSubtitleParser.parse(content) }.getOrElse {
+            _statusToast.value = "ملف الترجمة غير صالح أو لا يحتوي على توقيت SRT صحيح"
+            return
+        }
+        if (lines.isEmpty()) {
+            _statusToast.value = "لم يتم العثور على ترجمات صالحة داخل الملف"
+            return
+        }
+        applyAiCaptionsToTimeline(lines)
+        _statusToast.value = "تم استيراد ${lines.size} سطر ترجمة من ملف SRT إلى T1"
     }
 
     fun dismissAiResult() {

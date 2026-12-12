@@ -581,6 +581,21 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setAllVideoAudioMuted(muted: Boolean) {
+        mutateProject { proj ->
+            proj.copy(
+                timeline = proj.timeline.copy(
+                    mainClips = proj.timeline.mainClips.map { clip ->
+                        if (clip.mediaType == com.example.data.model.ClipMediaType.VIDEO) {
+                            clip.copy(isMuted = muted)
+                        } else clip
+                    }
+                )
+            )
+        }
+        _statusToast.value = if (muted) "تم كتم الصوت الأصلي لكل مقاطع الفيديو" else "تمت إعادة الصوت الأصلي لمقاطع الفيديو"
+    }
+
     fun deleteAudioClip(audioId: String) {
         mutateProject { proj ->
             proj.copy(

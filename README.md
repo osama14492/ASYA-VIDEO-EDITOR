@@ -59,3 +59,11 @@
 - Expanded CI unit-test execution to run the complete local unit-test suite instead of a single hard-coded test class.
 - Added automated SRT parser coverage for comma/dot millisecond separators, multiline Arabic captions, sorting, and malformed cues.
 - This release does not claim that video transitions, reverse playback, audio recording/noise reduction, or video-in-video export are complete. Those still require implementation and validation before they can be marked as finished.
+
+
+## v1.8 — Timeline precision fixes
+
+- Corrected clip hit-testing at exact cut boundaries so the playhead selects the next clip rather than the previous one.
+- Drag reordering now calculates the destination using the actual widths and center positions of every clip, including mixed short and long clips.
+- Added unit tests for boundary selection and variable-width drag targets.
+- Transition rendering, reverse processing, audio recording/noise reduction, and video PIP export remain explicitly unfinished.

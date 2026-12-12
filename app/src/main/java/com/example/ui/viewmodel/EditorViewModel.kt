@@ -11,6 +11,7 @@ import com.example.ai.AiCaptionLine
 import com.example.ai.AiColorSuggestion
 import com.example.ai.AsyaAiRepository
 import com.example.core.NetworkMonitor
+import com.example.core.TimelineEditingMath
 import com.example.data.local.AsyaDatabase
 import com.example.data.local.StudioPreferencesRepository
 import com.example.data.model.AspectRatioPreset
@@ -281,25 +282,16 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val clips = proj.timeline.mainClips
         if (clips.isEmpty()) return
 
-        var cursor = 0L
-        var targetIndex = -1
-        var offsetInsideClip = 0L
-
-        for (i in clips.indices) {
-            val dur = clips[i].effectiveDurationMs
-            if (_playheadMs.value >= cursor && _playheadMs.value <= cursor + dur) {
-                targetIndex = i
-                offsetInsideClip = _playheadMs.value - cursor
-                break
-            }
-            cursor += dur
-        }
-
+        val targetIndex = TimelineEditingMath.findClipIndexAtPosition(
+            durationsMs = clips.map { it.effectiveDurationMs },
+            positionMs = _playheadMs.value
+        )
         if (targetIndex == -1) {
             _statusToast.value = "حرّك مؤشر التشغيل فوق المقطع للقص"
             return
         }
-
+        val cursor = clips.take(targetIndex).sumOf { it.effectiveDurationMs }
+        val offsetInsideClip = _playheadMs.value - cursor
         val target = clips[targetIndex]
         val sourceSplitOffset = (offsetInsideClip * target.speed).toLong()
         val splitPointSourceMs = target.trimStartMs + sourceSplitOffset

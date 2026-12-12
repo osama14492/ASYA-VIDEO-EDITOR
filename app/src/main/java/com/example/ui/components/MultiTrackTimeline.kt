@@ -57,10 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import coil.compose.rememberAsyncImagePainter
 import com.example.R
 import com.example.core.TimecodeFormatter
+import com.example.core.TimelineEditingMath
 import com.example.data.model.AudioTrackClip
 import com.example.data.model.OverlayClip
 import com.example.data.model.TextOverlayClip
@@ -108,6 +108,10 @@ fun MultiTrackTimeline(
     val pxPerSecDp = (46f * timelineZoom).dp
     val density = LocalDensity.current
     val pxPerSec = with(density) { pxPerSecDp.toPx() }
+    val mainClipWidthsPx = project.timeline.mainClips.map { clip ->
+        ((clip.effectiveDurationMs / 1000f) * pxPerSec)
+            .coerceAtLeast(with(density) { 48.dp.toPx() })
+    }
     val totalMs = project.totalDurationMs.coerceAtLeast(8000L)
     val totalWidthDp: Dp = ((totalMs / 1000f) * pxPerSecDp.value).dp + 120.dp
     val scrollState = rememberScrollState()
@@ -295,9 +299,15 @@ fun MultiTrackTimeline(
                                     widthDp = widthDp,
                                     selected = clip.id == selectedClipId,
                                     index = index,
-                                    lastIndex = project.timeline.mainClips.lastIndex,
                                     onClick = { onSelectClip(clip.id) },
-                                    onMoveTo = { target -> onMoveMainClip(index, target) }
+                                    onMoveTo = { dragDeltaPx ->
+                                        val target = TimelineEditingMath.findDropTargetIndex(
+                                            widthsPx = mainClipWidthsPx,
+                                            fromIndex = index,
+                                            dragDeltaPx = dragDeltaPx
+                                        )
+                                        if (target >= 0) onMoveMainClip(index, target)
+                                    }
                                 )
                             }
                             Surface(
@@ -429,20 +439,18 @@ private fun VideoClipBlock(
     widthDp: Dp,
     selected: Boolean,
     index: Int,
-    lastIndex: Int,
     onClick: () -> Unit,
-    onMoveTo: (Int) -> Unit
+    onMoveTo: (Float) -> Unit
 ) {
     val borderColor = if (selected) ElectricCyan else StudioOutline
-    val blockWidthPx = with(LocalDensity.current) { widthDp.toPx() }.coerceAtLeast(1f)
     Box(
         modifier = Modifier
-            .pointerInput(index, lastIndex, blockWidthPx) {
+            .pointerInput(index) {
                 var dragDistanceX = 0f
                 detectDragGestures(
                     onDragEnd = {
-                        val steps = (dragDistanceX / blockWidthPx).roundToInt()
-                        if (steps != 0) onMoveTo((index + steps).coerceIn(0, lastIndex))
+                        if (kotlin.math.abs(dragDistanceX) >= 8f) onMoveTo(dragDistanceX)
+                        dragDistanceX = 0f
                     },
                     onDragCancel = { dragDistanceX = 0f },
                     onDrag = { change, amount ->

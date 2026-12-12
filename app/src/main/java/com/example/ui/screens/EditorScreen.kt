@@ -69,6 +69,7 @@ import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldReady
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.StudioSurfaceBright
 import com.example.ui.theme.StudioTextPrimary
 import com.example.ui.theme.StudioTextSecondary
 import com.example.ui.theme.StudioVoid

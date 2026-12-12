@@ -88,7 +88,7 @@ fun ExportBottomSheet(
                 ExportProgressState.Idle -> {
                     Text("الدقة", style = MaterialTheme.typography.titleSmall, color = StudioTextSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("720p", "1080p", "4K").forEach { res ->
+                        listOf("720p", "1080p", "2K", "4K").forEach { res ->
                             FilterChip(
                                 selected = resolution == res,
                                 onClick = { resolution = res },

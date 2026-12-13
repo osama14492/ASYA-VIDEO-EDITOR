@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.util.Size
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.media3.common.C
@@ -44,6 +43,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.common.VideoCompositorSettings
+import androidx.media3.common.util.Size
 import com.example.data.model.ClipMediaType
 import com.example.data.model.ExportSettings
 import com.example.data.model.OverlayClip
@@ -69,6 +69,7 @@ sealed interface ExportProgressState {
     data class Failed(val message: String) : ExportProgressState
 }
 
+@UnstableApi
 private class PipVideoCompositorSettings(
     private val pipClips: List<OverlayClip>
 ) : VideoCompositorSettings {

@@ -76,3 +76,10 @@
 - Saves AAC voice-over files in the app's private files directory and adds completed recordings to the A1 audio timeline for trim, volume, fades, and export.
 - Recording is stopped and recorder resources are released when the editor ViewModel is cleared.
 - Requires runtime microphone permission. Noise reduction and advanced audio cleanup remain unfinished.
+
+
+## v2.0 — Microphone noise suppression
+
+- Added a user toggle for Android's platform NoiseSuppressor during microphone voice-over recording.
+- The preference applies to active and subsequent recordings; unsupported device effects are reported without crashing.
+- Noise suppression depends on the phone's Android audio-effect implementation and is not guaranteed on every model.

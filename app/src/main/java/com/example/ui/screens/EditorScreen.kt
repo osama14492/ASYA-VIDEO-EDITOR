@@ -95,6 +95,8 @@ fun EditorScreen(
     val selectedTextId by viewModel.selectedTextId.collectAsStateWithLifecycle()
     val selectedAudioId by viewModel.selectedAudioId.collectAsStateWithLifecycle()
     val isRecordingAudio by viewModel.isRecordingAudio.collectAsStateWithLifecycle()
+    val noiseSuppressionEnabled by viewModel.noiseSuppressionEnabled.collectAsStateWithLifecycle()
+    val noiseSuppressionAvailable by viewModel.noiseSuppressionAvailable.collectAsStateWithLifecycle()
     val playheadMs by viewModel.playheadMs.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val timelineZoom by viewModel.timelineZoom.collectAsStateWithLifecycle()
@@ -351,6 +353,9 @@ fun EditorScreen(
                             onDeletePip = { viewModel.deleteOverlayPip(it) }, onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
                             onAudioTrimAndFadesChange = { id, start, end, fadeIn, fadeOut -> viewModel.updateAudioTrimAndFades(id, start, end, fadeIn, fadeOut) },
                             isRecordingAudio = isRecordingAudio,
+                            noiseSuppressionEnabled = noiseSuppressionEnabled,
+                            noiseSuppressionAvailable = noiseSuppressionAvailable,
+                            onToggleNoiseSuppression = { viewModel.setNoiseSuppressionEnabled(it) },
                             onToggleVoiceRecording = {
                                 if (isRecordingAudio) {
                                     viewModel.stopVoiceRecording()

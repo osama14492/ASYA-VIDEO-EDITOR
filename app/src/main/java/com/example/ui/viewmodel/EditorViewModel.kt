@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.app.Application
 import android.net.Uri
 import android.media.MediaRecorder
+import android.media.audiofx.NoiseSuppressor
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -110,7 +111,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val redoStack = ArrayDeque<ProjectModel>()
     private var activeTransformer: Transformer? = null
     private var audioRecorder: MediaRecorder? = null
+    private var noiseSuppressor: NoiseSuppressor? = null
     private var recordingFile: File? = null
+    private val _noiseSuppressionEnabled = MutableStateFlow(true)
+    val noiseSuppressionEnabled: StateFlow<Boolean> = _noiseSuppressionEnabled.asStateFlow()
+    private val _noiseSuppressionAvailable = MutableStateFlow(NoiseSuppressor.isAvailable())
+    val noiseSuppressionAvailable: StateFlow<Boolean> = _noiseSuppressionAvailable.asStateFlow()
     private val _isRecordingAudio = MutableStateFlow(false)
     val isRecordingAudio: StateFlow<Boolean> = _isRecordingAudio.asStateFlow()
 
@@ -283,6 +289,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             audioRecorder = recorder
             recordingFile = output
             _isRecordingAudio.value = true
+            applyNoiseSuppression()
             _statusToast.value = "بدأ تسجيل التعليق الصوتي"
         } catch (error: Exception) {
             runCatching { recorder.reset() }
@@ -294,6 +301,26 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setNoiseSuppressionEnabled(enabled: Boolean) {
+        _noiseSuppressionEnabled.value = enabled
+        if (_isRecordingAudio.value) applyNoiseSuppression()
+        _statusToast.value = if (enabled) "تم تفعيل تقليل الضوضاء للتسجيل الحالي والقادم" else "تم إيقاف تقليل الضوضاء"
+    }
+
+    private fun applyNoiseSuppression() {
+        val recorder = audioRecorder ?: return
+        runCatching {
+            if (noiseSuppressor == null && NoiseSuppressor.isAvailable()) {
+                noiseSuppressor = NoiseSuppressor.create(recorder.audioSessionId)
+            }
+            noiseSuppressor?.enabled = _noiseSuppressionEnabled.value
+            _noiseSuppressionAvailable.value = noiseSuppressor != null
+        }.onFailure {
+            _noiseSuppressionAvailable.value = false
+            Log.w(TAG, "Noise suppression is unavailable on this device", it)
+        }
+    }
+
     fun stopVoiceRecording() {
         val recorder = audioRecorder ?: return
         val output = recordingFile
@@ -301,6 +328,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         recordingFile = null
         _isRecordingAudio.value = false
         val stopped = runCatching { recorder.stop() }.isSuccess
+        runCatching { noiseSuppressor?.release() }
+        noiseSuppressor = null
         runCatching { recorder.reset() }
         runCatching { recorder.release() }
         if (stopped && output != null && output.exists() && output.length() > 1024L) {
@@ -834,6 +863,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         runCatching { audioRecorder?.stop() }
+        runCatching { noiseSuppressor?.release() }
+        noiseSuppressor = null
         runCatching { audioRecorder?.release() }
         audioRecorder = null
         recordingFile?.delete()

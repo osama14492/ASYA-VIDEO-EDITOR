@@ -149,6 +149,18 @@ fun EditorScreen(
         else Toast.makeText(context, "يلزم السماح بالميكروفون لتسجيل التعليق الصوتي", Toast.LENGTH_LONG).show()
     }
 
+    val backupExportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) viewModel.exportCurrentProjectBackup(uri)
+    }
+
+    val backupImportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importProjectBackup(uri)
+    }
+
     val subtitlePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -324,6 +336,21 @@ fun EditorScreen(
                 ModalBottomSheet(onDismissRequest = { showToolsSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = StudioBackground, contentColor = StudioTextPrimary) {
                     Column(modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(bottom = 18.dp)) {
                         Text(text = "نافذة " + activeTab.arabicTitle, style = MaterialTheme.typography.titleLarge, color = ElectricCyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { backupExportPicker.launch("${currentProject.title.replace(Regex("[^A-Za-z0-9_-]"), "_")}.asya.json") },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = StudioSurfaceBright, contentColor = ElectricCyan)
+                            ) { Text("نسخ احتياطي للمشروع") }
+                            Button(
+                                onClick = { backupImportPicker.launch(arrayOf("application/json", "text/json", "*/*")) },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = StudioSurfaceBright, contentColor = ElectricCyan)
+                            ) { Text("استعادة مشروع") }
+                        }
                         if (activeTab == EditorPanelTab.TEXT_CANVA) {
                             Button(
                                 onClick = { subtitlePicker.launch(arrayOf("application/x-subrip", "text/plain", "*/*")) },

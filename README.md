@@ -123,3 +123,11 @@
 - Important limitation: this backup contains project settings and timeline metadata only. It does not bundle source video, image, audio, voice-over, or thumbnail files. Original media URI references are preserved and may need relinking on another device.
 - ViewModel entry points are ready for the editor's document-picker actions; UI wiring and device validation remain pending.
 - AI remains deferred.
+
+
+## v2.6 — Backup and restore UI
+
+- Connected the project JSON backup/restore repository operations to Android's system document picker.
+- Users can create a project backup file or select an existing ASYA JSON backup from the editor tools window.
+- Restore creates a separate project record; it does not overwrite the currently open project.
+- Media files are still referenced by their original URIs and are not embedded in this JSON backup. A portable media-bundled archive remains a separate task.

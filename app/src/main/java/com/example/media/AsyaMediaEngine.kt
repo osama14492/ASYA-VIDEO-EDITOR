@@ -318,9 +318,10 @@ object AsyaMediaEngine {
                 }
             }
             com.example.data.model.TransitionType.FLASH_WHITE -> {
+                val flashDurationUs = minOf(120_000L, clipDurationUs)
                 effects += TimestampWrapper(
                     Brightness(1f),
-                    transitionStartUs,
+                    (clipDurationUs - flashDurationUs).coerceAtLeast(0L),
                     clipDurationUs
                 )
             }

@@ -131,3 +131,13 @@
 - Users can create a project backup file or select an existing ASYA JSON backup from the editor tools window.
 - Restore creates a separate project record; it does not overwrite the currently open project.
 - Media files are still referenced by their original URIs and are not embedded in this JSON backup. A portable media-bundled archive remains a separate task.
+
+
+## v2.7 — Portable project archives
+
+- Added a ZIP archive format that bundles the project timeline/settings with referenced video, image, audio, and thumbnail files.
+- Added editor actions to export and restore a complete project archive. Restore copies media into app-private storage and creates a new project record; it does not overwrite the open project.
+- Export fails rather than silently creating an incomplete archive if a referenced media item cannot be read.
+- The earlier JSON backup remains available for lightweight metadata-only backups.
+- Large archives require enough free device storage; archive import is limited to 2 GB of media.
+- This does not complete reverse-video processing, advanced masks/keyframes/tracking/chroma key, speech-to-text, or true crossfade. Those remain explicitly unfinished pending dedicated implementations and device validation.

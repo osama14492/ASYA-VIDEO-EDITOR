@@ -161,6 +161,18 @@ fun EditorScreen(
         if (uri != null) viewModel.importProjectBackup(uri)
     }
 
+    val archiveExportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) viewModel.exportCurrentProjectArchive(uri)
+    }
+
+    val archiveImportPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importProjectArchive(uri)
+    }
+
     val subtitlePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -350,6 +362,21 @@ fun EditorScreen(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = StudioSurfaceBright, contentColor = ElectricCyan)
                             ) { Text("استعادة مشروع") }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { archiveExportPicker.launch("${currentProject.title.replace(Regex("[^A-Za-z0-9_-]"), "_")}.asya.zip") },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = StudioSurfaceBright, contentColor = ElectricCyan)
+                            ) { Text("حزمة كاملة مع الوسائط") }
+                            Button(
+                                onClick = { archiveImportPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = StudioSurfaceBright, contentColor = ElectricCyan)
+                            ) { Text("استعادة حزمة كاملة") }
                         }
                         if (activeTab == EditorPanelTab.TEXT_CANVA) {
                             Button(

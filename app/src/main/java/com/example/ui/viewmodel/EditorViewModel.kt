@@ -28,6 +28,7 @@ import com.example.data.model.TransitionType
 import com.example.data.model.VideoClip
 import com.example.data.repository.ProjectModel
 import com.example.data.repository.ProjectRepository
+import com.example.data.repository.ProjectArchiveRepository
 import com.example.media.AsyaMediaEngine
 import com.example.media.ExportProgressState
 import com.example.media.MediaMetadataHelper
@@ -67,6 +68,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private val db = AsyaDatabase.getInstance(application)
     private val repository = ProjectRepository(db.projectDao(), application)
+    private val archiveRepository = ProjectArchiveRepository(application, repository)
     private val prefsRepo = StudioPreferencesRepository(application)
     private val aiRepository = AsyaAiRepository()
     private val networkMonitor = NetworkMonitor(application)
@@ -130,6 +132,35 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             runCatching { repository.exportProjectBackup(projectId, destination) }
                 .onSuccess { _statusToast.value = "تم حفظ نسخة بيانات المشروع" }
                 .onFailure { _statusToast.value = "فشل حفظ النسخة: ${it.message ?: "خطأ غير معروف"}" }
+        }
+    }
+
+    fun exportCurrentProjectArchive(destination: Uri) {
+        val projectId = _project.value?.id ?: run {
+            _statusToast.value = "لا يوجد مشروع مفتوح لتصديره"
+            return
+        }
+        viewModelScope.launch {
+            runCatching { archiveRepository.export(projectId, destination) }
+                .onSuccess { _statusToast.value = "تم إنشاء حزمة المشروع مع ملفات الوسائط" }
+                .onFailure { _statusToast.value = "فشل إنشاء الحزمة: ${it.message ?: "خطأ غير معروف"}" }
+        }
+    }
+
+    fun importProjectArchive(source: Uri) {
+        viewModelScope.launch {
+            runCatching { archiveRepository.import(source) }
+                .onSuccess { imported ->
+                    _project.value = imported
+                    _selectedClipId.value = imported.timeline.mainClips.firstOrNull()?.id
+                    _selectedTextId.value = null
+                    _selectedAudioId.value = null
+                    _playheadMs.value = 0L
+                    undoStack.clear()
+                    redoStack.clear()
+                    _statusToast.value = "تم استيراد المشروع ونسخ ملفاته إلى مساحة التطبيق"
+                }
+                .onFailure { _statusToast.value = "تعذر استيراد الحزمة: ${it.message ?: "ملف غير صالح"}" }
         }
     }
 

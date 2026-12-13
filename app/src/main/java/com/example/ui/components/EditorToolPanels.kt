@@ -128,6 +128,8 @@ fun EditorToolDeck(
     onDeletePip: (String) -> Unit,
     onAudioVolumeChange: (String, Float) -> Unit,
     onAudioTrimAndFadesChange: (String, Long?, Long?, Long?, Long?) -> Unit,
+    isRecordingAudio: Boolean,
+    onToggleVoiceRecording: () -> Unit,
     onToggleAudioMute: (String) -> Unit,
     onDeleteAudio: (String) -> Unit,
     onRequestAiColor: (String, Boolean) -> Unit,
@@ -246,6 +248,8 @@ fun EditorToolDeck(
                     onImportAudio = onImportAudio,
                     onAudioVolumeChange = onAudioVolumeChange,
                     onAudioTrimAndFadesChange = onAudioTrimAndFadesChange,
+                    isRecordingAudio = isRecordingAudio,
+                    onToggleVoiceRecording = onToggleVoiceRecording,
                     onToggleAudioMute = onToggleAudioMute,
                     onDeleteAudio = onDeleteAudio
                 )
@@ -682,6 +686,8 @@ private fun AudioMixerContent(
     onImportAudio: () -> Unit,
     onAudioVolumeChange: (String, Float) -> Unit,
     onAudioTrimAndFadesChange: (String, Long?, Long?, Long?, Long?) -> Unit,
+    isRecordingAudio: Boolean,
+    onToggleVoiceRecording: () -> Unit,
     onToggleAudioMute: (String) -> Unit,
     onDeleteAudio: (String) -> Unit
 ) {
@@ -695,6 +701,19 @@ private fun AudioMixerContent(
         Icon(Icons.Filled.LibraryMusic, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("استيراد موسيقى أو تعليق صوتي (MP3/WAV/M4A)")
+    }
+
+    Button(
+        onClick = onToggleVoiceRecording,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (isRecordingAudio) ErrorRed else StudioSurfaceBright,
+            contentColor = if (isRecordingAudio) Color.White else VividMagenta
+        ),
+        modifier = Modifier.fillMaxWidth().testTag("btn_voice_recording")
+    ) {
+        Icon(Icons.Filled.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(if (isRecordingAudio) "إيقاف التسجيل وإضافته إلى A1" else "تسجيل تعليق صوتي بالميكروفون")
     }
 
     if (project.timeline.audioClips.isEmpty()) {

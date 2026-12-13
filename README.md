@@ -67,3 +67,12 @@
 - Drag reordering now calculates the destination using the actual widths and center positions of every clip, including mixed short and long clips.
 - Added unit tests for boundary selection and variable-width drag targets.
 - Transition rendering, reverse processing, audio recording/noise reduction, and video PIP export remain explicitly unfinished.
+
+
+## v1.9 — Voice-over recording
+
+- Added an in-editor microphone recording control in the Audio window.
+- Requests Android microphone permission only when the user starts recording.
+- Saves AAC voice-over files in the app's private files directory and adds completed recordings to the A1 audio timeline for trim, volume, fades, and export.
+- Recording is stopped and recorder resources are released when the editor ViewModel is cleared.
+- Requires runtime microphone permission. Noise reduction and advanced audio cleanup remain unfinished.

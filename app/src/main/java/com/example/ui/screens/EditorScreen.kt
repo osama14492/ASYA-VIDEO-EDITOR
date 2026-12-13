@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.widget.Toast
+import android.Manifest
+import android.content.pm.PackageManager
 import java.nio.charset.StandardCharsets
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,6 +94,7 @@ fun EditorScreen(
     val selectedClipId by viewModel.selectedClipId.collectAsStateWithLifecycle()
     val selectedTextId by viewModel.selectedTextId.collectAsStateWithLifecycle()
     val selectedAudioId by viewModel.selectedAudioId.collectAsStateWithLifecycle()
+    val isRecordingAudio by viewModel.isRecordingAudio.collectAsStateWithLifecycle()
     val playheadMs by viewModel.playheadMs.collectAsStateWithLifecycle()
     val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
     val timelineZoom by viewModel.timelineZoom.collectAsStateWithLifecycle()
@@ -137,6 +140,13 @@ fun EditorScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.importAudioTrack(uri)
+    }
+
+    val recordAudioPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.startVoiceRecording()
+        else Toast.makeText(context, "يلزم السماح بالميكروفون لتسجيل التعليق الصوتي", Toast.LENGTH_LONG).show()
     }
 
     val subtitlePicker = rememberLauncherForActivityResult(
@@ -340,6 +350,16 @@ fun EditorScreen(
                             onAddSticker = { label, key -> viewModel.addStickerBadge(label, key) }, onDeleteSticker = { viewModel.deleteSticker(it) },
                             onDeletePip = { viewModel.deleteOverlayPip(it) }, onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
                             onAudioTrimAndFadesChange = { id, start, end, fadeIn, fadeOut -> viewModel.updateAudioTrimAndFades(id, start, end, fadeIn, fadeOut) },
+                            isRecordingAudio = isRecordingAudio,
+                            onToggleVoiceRecording = {
+                                if (isRecordingAudio) {
+                                    viewModel.stopVoiceRecording()
+                                } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                    viewModel.startVoiceRecording()
+                                } else {
+                                    recordAudioPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
                             onToggleAudioMute = { viewModel.toggleAudioMute(it) }, onDeleteAudio = { viewModel.deleteAudioClip(it) },
                             onRequestAiColor = { prompt, analyze -> viewModel.requestAiColorSuggestion(prompt, analyze) },
                             onRequestAiCaptions = { topic -> viewModel.requestAiCaptions(topic) }, onApplyAiCaptions = { lines -> viewModel.applyAiCaptionsToTimeline(lines) },

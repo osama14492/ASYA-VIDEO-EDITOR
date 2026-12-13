@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.net.Uri
+import android.media.MediaRecorder
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.io.File
 
 enum class EditorPanelTab(val arabicTitle: String) {
     TIMELINE("التايم لاين"),
@@ -107,6 +109,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val undoStack = ArrayDeque<ProjectModel>()
     private val redoStack = ArrayDeque<ProjectModel>()
     private var activeTransformer: Transformer? = null
+    private var audioRecorder: MediaRecorder? = null
+    private var recordingFile: File? = null
+    private val _isRecordingAudio = MutableStateFlow(false)
+    val isRecordingAudio: StateFlow<Boolean> = _isRecordingAudio.asStateFlow()
 
     fun canUndo(): Boolean = undoStack.isNotEmpty()
     fun canRedo(): Boolean = redoStack.isNotEmpty()
@@ -255,6 +261,54 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             _statusToast.value = "تمت إضافة طبقة صورة داخل صورة V2"
+        }
+    }
+
+    fun startVoiceRecording() {
+        if (_isRecordingAudio.value) return
+        val outputDir = File(getApplication<Application>().filesDir, "voiceovers").apply { mkdirs() }
+        val output = File(outputDir, "voiceover_${System.currentTimeMillis()}.m4a")
+        val recorder = MediaRecorder()
+        try {
+            recorder.apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(128_000)
+                setAudioSamplingRate(44_100)
+                setOutputFile(output.absolutePath)
+                prepare()
+                start()
+            }
+            audioRecorder = recorder
+            recordingFile = output
+            _isRecordingAudio.value = true
+            _statusToast.value = "بدأ تسجيل التعليق الصوتي"
+        } catch (error: Exception) {
+            runCatching { recorder.reset() }
+            runCatching { recorder.release() }
+            output.delete()
+            audioRecorder = null
+            recordingFile = null
+            _statusToast.value = "تعذر بدء التسجيل: ${error.localizedMessage ?: "خطأ غير معروف"}"
+        }
+    }
+
+    fun stopVoiceRecording() {
+        val recorder = audioRecorder ?: return
+        val output = recordingFile
+        audioRecorder = null
+        recordingFile = null
+        _isRecordingAudio.value = false
+        val stopped = runCatching { recorder.stop() }.isSuccess
+        runCatching { recorder.reset() }
+        runCatching { recorder.release() }
+        if (stopped && output != null && output.exists() && output.length() > 1024L) {
+            importAudioTrack(Uri.fromFile(output))
+            _statusToast.value = "تم حفظ التسجيل وإضافته إلى مسار الصوت A1"
+        } else {
+            output?.delete()
+            _statusToast.value = "التسجيل قصير جداً أو لم يلتقط صوتاً"
         }
     }
 
@@ -779,6 +833,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        runCatching { audioRecorder?.stop() }
+        runCatching { audioRecorder?.release() }
+        audioRecorder = null
+        recordingFile?.delete()
+        recordingFile = null
+        _isRecordingAudio.value = false
         networkMonitor.unregister()
         runCatching { activeTransformer?.cancel() }
         super.onCleared()

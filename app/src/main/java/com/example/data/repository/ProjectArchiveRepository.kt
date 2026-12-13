@@ -36,10 +36,8 @@ class ProjectArchiveRepository(
         project.timeline.audioClips.forEach { references += it.uriString }
         project.timeline.mainClips.flatMap { it.thumbnailPaths }.forEach { references += it }
         project.thumbnailPath?.let { references += it }
-        require(references.size <= MAX_ARCHIVE_ENTRIES - 1) { "Project contains too many media references" }
 
         val archiveMap = linkedMapOf<String, String>()
-        var totalMediaBytes = 0L
         val output = context.contentResolver.openOutputStream(destination, "wt")
             ?: error("Cannot open archive destination")
         ZipOutputStream(output.buffered()).use { zip ->
@@ -48,14 +46,7 @@ class ProjectArchiveRepository(
                 val input = openReference(source) ?: error("Cannot read referenced media: $source")
                 input.use { stream ->
                     zip.putNextEntry(ZipEntry(name))
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        val count = stream.read(buffer)
-                        if (count < 0) break
-                        totalMediaBytes += count
-                        require(totalMediaBytes <= MAX_MEDIA_BYTES) { "Project media exceeds 2 GB" }
-                        zip.write(buffer, 0, count)
-                    }
+                    stream.copyTo(zip)
                     zip.closeEntry()
                     archiveMap[source] = name
                 }
@@ -72,32 +63,21 @@ class ProjectArchiveRepository(
         val root = File(context.filesDir, "project_archives/$importId").apply { mkdirs() }
         var manifest: ArchiveManifest? = null
         var totalBytes = 0L
-        val entryNames = HashSet<String>()
-        var entryCount = 0
         try {
             val input = context.contentResolver.openInputStream(source) ?: error("Cannot open archive")
             ZipInputStream(input.buffered()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
-                    entryCount += 1
-                    require(entryCount <= MAX_ARCHIVE_ENTRIES) { "Archive contains too many entries" }
-                    require(entryNames.add(entry.name)) { "Archive contains duplicate entries" }
                     require(!entry.isDirectory) { "Unexpected directory entry" }
-                    val isManifest = entry.name == "project.json"
-                    val isMedia = entry.name.startsWith("media/")
-                    require(isManifest || isMedia) { "Invalid archive entry" }
-                    if (isManifest) {
-                        require(manifest == null) { "Archive contains multiple project manifests" }
+                    require(entry.name == "project.json" ||
+                        (entry.name.startsWith("media/") && !entry.name.contains("..") && !entry.name.startsWith("/"))) {
+                        "Invalid archive entry"
+                    }
+                    if (entry.name == "project.json") {
                         val bytes = zip.readBounded(MAX_MANIFEST_BYTES)
                         manifest = json.decodeFromString<ArchiveManifest>(bytes.toString(Charsets.UTF_8))
                     } else {
-                        val relativeName = entry.name.removePrefix("media/")
-                        require(relativeName.isNotBlank() && '/' !in relativeName && '\\' !in relativeName &&
-                            !relativeName.contains("..")) { "Invalid media entry path" }
-                        val target = File(root, relativeName)
-                        require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
-                            "Invalid media destination"
-                        }
+                        val target = File(root, entry.name.removePrefix("media/"))
                         target.parentFile?.mkdirs()
                         target.outputStream().buffered().use { out ->
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -117,7 +97,6 @@ class ProjectArchiveRepository(
             require(data.format == "ASYA_PROJECT_ARCHIVE" && data.schemaVersion == 1) {
                 "Unsupported project archive"
             }
-            require(data.media.size <= MAX_ARCHIVE_ENTRIES - 1) { "Project contains too many media references" }
             val restored = data.media.mapValues { (_, path) ->
                 require(path.startsWith("media/") && !path.contains("..")) { "Invalid media reference" }
                 val file = File(root, path.removePrefix("media/"))
@@ -182,12 +161,11 @@ class ProjectArchiveRepository(
 
     private fun safeName(source: String): String {
         val raw = Uri.parse(source).lastPathSegment ?: File(source).name
-        return raw.replace(Regex("[^A-Za-z0-9._-]"), "_").replace("..", "_").takeLast(80).ifBlank { "asset.bin" }
+        return raw.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(80).ifBlank { "asset.bin" }
     }
 
     private companion object {
         const val MAX_MEDIA_BYTES = 2L * 1024L * 1024L * 1024L
         const val MAX_MANIFEST_BYTES = 20 * 1024 * 1024
-        const val MAX_ARCHIVE_ENTRIES = 10_000
     }
 }

@@ -159,3 +159,13 @@
 - The archive still restores as a separate project and keeps the existing project untouched.
 - These checks improve archive integrity and input safety; they do not replace real-device round-trip testing with large media and different Android document providers.
 - Reverse-video processing, true crossfade, advanced masks/tracking/chroma key, and speech-to-text remain unfinished. AI remains deferred until the offline editing work is complete.
+
+
+## v2.9.1 — Timeline transport, drag positioning and split-at-playhead
+
+- Added a dedicated Stop control that pauses playback and returns the playhead to the beginning; Play/Pause continues from the current position.
+- Added a timeline scissors control. It splits the selected main video clip at the playhead, or splits the selected A1 audio clip when an audio clip is selected.
+- A1 audio clips and V2 PIP clips can be dragged horizontally to change their timeline start time. Their media trim and duration remain unchanged.
+- V1 video clips can be dragged horizontally to reorder them; V1 remains a contiguous primary sequence and does not yet support arbitrary blank gaps between primary clips.
+- Dragging and splitting are saved as project edits and participate in undo history.
+- Build and automated tests must pass before distributing this version; hands-on playback/export testing is still required.

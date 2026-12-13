@@ -253,6 +253,65 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         _isPlaying.value = false
     }
 
+    fun stopPlayback() {
+        _isPlaying.value = false
+        _playheadMs.value = 0L
+    }
+
+    fun splitAtPlayhead() {
+        if (_selectedAudioId.value != null) splitSelectedAudioAtPlayhead()
+        else splitSelectedClipAtPlayhead()
+    }
+
+    fun splitSelectedAudioAtPlayhead() {
+        val audioId = _selectedAudioId.value ?: run {
+            _statusToast.value = "حدد مقطعاً صوتياً أولاً"
+            return
+        }
+        val audio = _project.value?.timeline?.audioClips?.firstOrNull { it.id == audioId } ?: return
+        val offset = _playheadMs.value - audio.startOffsetMs
+        val splitSourceMs = audio.trimStartMs + offset
+        if (offset < 250L || audio.effectiveDurationMs - offset < 250L ||
+            splitSourceMs <= audio.trimStartMs || splitSourceMs >= audio.trimEndMs) {
+            _statusToast.value = "ضع مؤشر التشغيل داخل المقطع الصوتي بعيداً عن الحواف"
+            return
+        }
+        val first = audio.copy(trimEndMs = splitSourceMs, fadeOutMs = audio.fadeOutMs.coerceAtMost(offset))
+        val second = audio.copy(
+            id = UUID.randomUUID().toString(),
+            startOffsetMs = _playheadMs.value,
+            trimStartMs = splitSourceMs,
+            fadeInMs = audio.fadeInMs.coerceAtMost(audio.effectiveDurationMs - offset)
+        )
+        mutateProject { project ->
+            val list = project.timeline.audioClips.toMutableList()
+            val index = list.indexOfFirst { it.id == audioId }
+            if (index < 0) project else {
+                list[index] = first
+                list.add(index + 1, second)
+                project.copy(timeline = project.timeline.copy(audioClips = list))
+            }
+        }
+        _selectedAudioId.value = second.id
+        _statusToast.value = "تم تقسيم المقطع الصوتي عند مؤشر التشغيل"
+    }
+
+    fun moveAudioClip(audioId: String, newStartMs: Long) {
+        mutateProject { project ->
+            project.copy(timeline = project.timeline.copy(audioClips = project.timeline.audioClips.map { audio ->
+                if (audio.id == audioId) audio.copy(startOffsetMs = newStartMs.coerceIn(0L, 24L * 60L * 60L * 1000L)) else audio
+            }))
+        }
+    }
+
+    fun moveOverlayClip(overlayId: String, newStartMs: Long) {
+        mutateProject { project ->
+            project.copy(timeline = project.timeline.copy(overlayClips = project.timeline.overlayClips.map { overlay ->
+                if (overlay.id == overlayId) overlay.copy(startMs = newStartMs.coerceAtLeast(0L)) else overlay
+            }))
+        }
+    }
+
     fun clearToast() {
         _statusToast.value = null
     }

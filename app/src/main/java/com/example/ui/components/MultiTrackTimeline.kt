@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.ZoomIn
@@ -96,6 +98,10 @@ fun MultiTrackTimeline(
     selectedTextId: String?,
     selectedAudioId: String?,
     onTogglePlay: () -> Unit,
+    onStopPlayback: () -> Unit,
+    onSplitAtPlayhead: () -> Unit,
+    onMoveAudioClip: (String, Long) -> Unit,
+    onMoveOverlayClip: (String, Long) -> Unit,
     onSeekMs: (Long) -> Unit,
     onZoomChange: (Float) -> Unit,
     onSelectClip: (String) -> Unit,
@@ -158,7 +164,13 @@ fun MultiTrackTimeline(
                         )
                     }
                 }
-                Spacer(Modifier.width(6.dp))
+                IconButton(onClick = onStopPlayback, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Filled.Stop, contentDescription = "إيقاف نهائي والعودة للبداية", tint = StudioTextSecondary)
+                }
+                IconButton(onClick = onSplitAtPlayhead, modifier = Modifier.size(36.dp).testTag("split_at_playhead_button")) {
+                    Icon(Icons.Filled.ContentCut, contentDescription = "قص عند مؤشر التشغيل", tint = AmberGold)
+                }
+                Spacer(Modifier.width(2.dp))
                 Text(
                     text = TimecodeFormatter.formatMs(playheadMs),
                     style = MaterialTheme.typography.labelMedium,
@@ -340,7 +352,8 @@ fun MultiTrackTimeline(
                             project.timeline.overlayClips.forEach { pip ->
                                 PipTrackBlock(
                                     overlay = pip,
-                                    pxPerSecDp = pxPerSecDp
+                                    pxPerSecDp = pxPerSecDp,
+                                    onMove = { deltaMs -> onMoveOverlayClip(pip.id, pip.startMs + deltaMs) }
                                 )
                             }
                         }
@@ -374,7 +387,8 @@ fun MultiTrackTimeline(
                                     audio = audio,
                                     pxPerSecDp = pxPerSecDp,
                                     selected = audio.id == selectedAudioId,
-                                    onClick = { onSelectAudio(audio.id) }
+                                    onClick = { onSelectAudio(audio.id) },
+                                    onMove = { deltaMs -> onMoveAudioClip(audio.id, audio.startOffsetMs + deltaMs) }
                                 )
                             }
                         }
@@ -547,13 +561,28 @@ private fun VideoClipBlock(
 @Composable
 private fun PipTrackBlock(
     overlay: OverlayClip,
-    pxPerSecDp: Dp
+    pxPerSecDp: Dp,
+    onMove: (Long) -> Unit
 ) {
+    val density = LocalDensity.current.density
     val startDp = ((overlay.startMs / 1000f) * pxPerSecDp.value).dp
     val widthDp = ((overlay.durationMs / 1000f) * pxPerSecDp.value).dp.coerceAtLeast(36.dp)
     Box(
         modifier = Modifier
             .offset(x = startDp, y = 4.dp)
+            .pointerInput(overlay.id, pxPerSecDp) {
+                var dragPx = 0f
+                detectDragGestures(
+                    onDragEnd = {
+                        if (kotlin.math.abs(dragPx) >= 3f) {
+                            onMove((dragPx / (pxPerSecDp.value * density).coerceAtLeast(1f) * 1000f).toLong())
+                        }
+                        dragPx = 0f
+                    },
+                    onDragCancel = { dragPx = 0f },
+                    onDrag = { change, amount -> dragPx += amount.x; change.consume() }
+                )
+            }
             .width(widthDp)
             .height(26.dp)
             .clip(RoundedCornerShape(6.dp))
@@ -609,13 +638,28 @@ private fun AudioTrackBlock(
     audio: AudioTrackClip,
     pxPerSecDp: Dp,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onMove: (Long) -> Unit
 ) {
+    val density = LocalDensity.current.density
     val startDp = ((audio.startOffsetMs / 1000f) * pxPerSecDp.value).dp
     val widthDp = ((audio.effectiveDurationMs / 1000f) * pxPerSecDp.value).dp.coerceAtLeast(48.dp)
     Box(
         modifier = Modifier
             .offset(x = startDp, y = 4.dp)
+            .pointerInput(audio.id, pxPerSecDp) {
+                var dragPx = 0f
+                detectDragGestures(
+                    onDragEnd = {
+                        if (kotlin.math.abs(dragPx) >= 3f) {
+                            onMove((dragPx / (pxPerSecDp.value * density).coerceAtLeast(1f) * 1000f).toLong())
+                        }
+                        dragPx = 0f
+                    },
+                    onDragCancel = { dragPx = 0f },
+                    onDrag = { change, amount -> dragPx += amount.x; change.consume() }
+                )
+            }
             .width(widthDp)
             .height(34.dp)
             .clip(RoundedCornerShape(6.dp))

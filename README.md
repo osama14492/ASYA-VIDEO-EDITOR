@@ -150,3 +150,12 @@
 - Wired keyframe interpolation into image PIP and video PIP export, and into the editor preview.
 - Added unit tests for interpolation and boundary behavior.
 - This does not claim completion of reverse-video processing, chroma key, advanced masks/tracking, speech-to-text, or true clip crossfade.
+
+
+## v2.9 — Safer portable project archives
+
+- Archive export now enforces the same 2 GB media limit as import, so it stops instead of producing a package larger than the supported restore limit.
+- Archive restore rejects duplicate ZIP entries, repeated manifests, unexpected paths, excessive entry counts, and invalid media destinations before accepting the project.
+- The archive still restores as a separate project and keeps the existing project untouched.
+- These checks improve archive integrity and input safety; they do not replace real-device round-trip testing with large media and different Android document providers.
+- Reverse-video processing, true crossfade, advanced masks/tracking/chroma key, and speech-to-text remain unfinished. AI remains deferred until the offline editing work is complete.

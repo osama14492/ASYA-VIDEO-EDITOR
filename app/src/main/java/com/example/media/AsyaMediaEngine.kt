@@ -51,6 +51,7 @@ import androidx.media3.common.util.Size
 import com.example.data.model.ClipMediaType
 import com.example.data.model.ExportSettings
 import com.example.data.model.OverlayClip
+import com.example.core.OverlayKeyframeMath
 import com.example.data.model.StickerOverlayClip
 import com.example.data.model.TextOverlayClip
 import com.example.data.repository.ProjectModel
@@ -85,14 +86,15 @@ private class PipVideoCompositorSettings(
         if (inputId == 0) return StaticOverlaySettings.Builder().build()
         val pip = pipClips.getOrNull(inputId - 1)
             ?: return StaticOverlaySettings.Builder().build()
-        val x = (pip.xNormalized * 2f - 1f).coerceIn(-0.9f, 0.9f)
-        val y = (1f - pip.yNormalized * 2f).coerceIn(-0.9f, 0.9f)
-        val scale = pip.scale.coerceIn(0.08f, 0.8f)
+        val transform = OverlayKeyframeMath.evaluate(pip, (presentationTimeUs / 1000L - pip.startMs).coerceAtLeast(0L))
+        val x = (transform.xNormalized * 2f - 1f).coerceIn(-0.9f, 0.9f)
+        val y = (1f - transform.yNormalized * 2f).coerceIn(-0.9f, 0.9f)
+        val scale = transform.scale.coerceIn(0.08f, 0.8f)
         return StaticOverlaySettings.Builder()
             .setOverlayFrameAnchor(0f, 0f)
             .setBackgroundFrameAnchor(x, y)
             .setScale(scale, scale)
-            .setAlphaScale(pip.opacity.coerceIn(0f, 1f))
+            .setAlphaScale(transform.opacity.coerceIn(0f, 1f))
             .build()
     }
 }
@@ -262,7 +264,8 @@ object AsyaMediaEngine {
                     bitmap = bitmap,
                     startMs = item.startMs,
                     endMs = item.endMs,
-                    settings = createOverlaySettings(item.xNormalized, item.yNormalized, item.scale, item.opacity)
+                    settings = createOverlaySettings(item.xNormalized, item.yNormalized, item.scale, item.opacity),
+                    animatedOverlay = item
                 )
             }
 
@@ -391,7 +394,8 @@ object AsyaMediaEngine {
         private val bitmap: Bitmap,
         private val startMs: Long,
         private val endMs: Long,
-        private val settings: StaticOverlaySettings
+        private val settings: StaticOverlaySettings,
+        private val animatedOverlay: OverlayClip? = null
     ) : BitmapOverlay() {
         private val hiddenBitmap = Bitmap.createBitmap(
             bitmap.width.coerceAtLeast(1),
@@ -404,7 +408,19 @@ object AsyaMediaEngine {
             return if (timeMs >= startMs && timeMs < endMs) bitmap else hiddenBitmap
         }
 
-        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = settings
+        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+            val overlay = animatedOverlay ?: return settings
+            val transform = OverlayKeyframeMath.evaluate(overlay, (presentationTimeUs / 1000L - startMs).coerceAtLeast(0L))
+            return StaticOverlaySettings.Builder()
+                .setOverlayFrameAnchor(0f, 0f)
+                .setBackgroundFrameAnchor(
+                    (transform.xNormalized * 2f - 1f).coerceIn(-0.9f, 0.9f),
+                    (1f - transform.yNormalized * 2f).coerceIn(-0.9f, 0.9f)
+                )
+                .setScale(transform.scale.coerceIn(0.08f, 1.5f), transform.scale.coerceIn(0.08f, 1.5f))
+                .setAlphaScale(transform.opacity.coerceIn(0f, 1f))
+                .build()
+        }
     }
 
     private fun renderTextOverlayBitmap(item: TextOverlayClip): Bitmap {

@@ -141,3 +141,12 @@
 - The earlier JSON backup remains available for lightweight metadata-only backups.
 - Large archives require enough free device storage; archive import is limited to 2 GB of media.
 - This does not complete reverse-video processing, advanced masks/keyframes/tracking/chroma key, speech-to-text, or true crossfade. Those remain explicitly unfinished pending dedicated implementations and device validation.
+
+
+## v2.8 — Animated PIP keyframes
+
+- Added backward-compatible transform keyframes for PIP overlays: position, size, and opacity are interpolated over time.
+- Added PIP transform controls and a keyframe action in the editor tools; move the playhead, adjust the transform, and save a keyframe to animate the overlay.
+- Wired keyframe interpolation into image PIP and video PIP export, and into the editor preview.
+- Added unit tests for interpolation and boundary behavior.
+- This does not claim completion of reverse-video processing, chroma key, advanced masks/tracking, speech-to-text, or true clip crossfade.

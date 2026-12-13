@@ -21,6 +21,7 @@ import com.example.data.model.ColorGradeConfig
 import com.example.data.model.ColorPresets
 import com.example.data.model.ExportSettings
 import com.example.data.model.OverlayClip
+import com.example.data.model.OverlayKeyframe
 import com.example.data.model.StickerOverlayClip
 import com.example.data.model.TextOverlayClip
 import com.example.data.model.TextStylePreset
@@ -677,6 +678,30 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updateOverlayTransform(overlayId: String, xNormalized: Float? = null, yNormalized: Float? = null, scale: Float? = null, opacity: Float? = null) {
+        mutateProject(recordUndo = false) { project ->
+            project.copy(timeline = project.timeline.copy(overlayClips = project.timeline.overlayClips.map { overlay ->
+                if (overlay.id != overlayId) overlay else overlay.copy(
+                    xNormalized = (xNormalized ?: overlay.xNormalized).coerceIn(0.05f, 0.95f),
+                    yNormalized = (yNormalized ?: overlay.yNormalized).coerceIn(0.05f, 0.95f),
+                    scale = (scale ?: overlay.scale).coerceIn(0.08f, 0.8f),
+                    opacity = (opacity ?: overlay.opacity).coerceIn(0f, 1f)
+                )
+            }))
+        }
+    }
+
+    fun addOverlayKeyframe(overlayId: String, absoluteTimeMs: Long) {
+        val overlay = _project.value?.timeline?.overlayClips?.firstOrNull { it.id == overlayId } ?: return
+        val relativeTime = (absoluteTimeMs - overlay.startMs).coerceIn(0L, overlay.durationMs)
+        val frame = OverlayKeyframe(relativeTime, overlay.xNormalized, overlay.yNormalized, overlay.scale, overlay.opacity)
+        mutateProject { project ->
+            project.copy(timeline = project.timeline.copy(overlayClips = project.timeline.overlayClips.map { item ->
+                if (item.id != overlayId) item else item.copy(keyframes = (item.keyframes.filterNot { it.timeMs == relativeTime } + frame).sortedBy { it.timeMs })
+            }))
+        }
+        _statusToast.value = "تم حفظ نقطة حركة عند " + (relativeTime / 1000f) + " ثانية"
+    }
     fun deleteOverlayPip(overlayId: String) {
         mutateProject { proj ->
             proj.copy(

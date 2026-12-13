@@ -402,7 +402,11 @@ fun EditorScreen(
                             onApplyGrade = { grade, all -> viewModel.applyColorGradeToSelected(grade, all) },
                             onAddText = { text, preset -> viewModel.addTextOverlay(text, preset) }, onDeleteText = { viewModel.deleteTextOverlay(it) },
                             onAddSticker = { label, key -> viewModel.addStickerBadge(label, key) }, onDeleteSticker = { viewModel.deleteSticker(it) },
-                            onDeletePip = { viewModel.deleteOverlayPip(it) }, onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
+                            onDeletePip = { viewModel.deleteOverlayPip(it) },
+                            playheadMs = playheadMs,
+                            onUpdatePipTransform = { id, x, y, scale, opacity -> viewModel.updateOverlayTransform(id, x, y, scale, opacity) },
+                            onAddPipKeyframe = { id, time -> viewModel.addOverlayKeyframe(id, time) },
+                            onAudioVolumeChange = { id, vol -> viewModel.updateAudioVolume(id, vol) },
                             onAudioTrimAndFadesChange = { id, start, end, fadeIn, fadeOut -> viewModel.updateAudioTrimAndFades(id, start, end, fadeIn, fadeOut) },
                             isRecordingAudio = isRecordingAudio,
                             onToggleVoiceRecording = {

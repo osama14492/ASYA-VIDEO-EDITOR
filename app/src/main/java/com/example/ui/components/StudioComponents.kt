@@ -433,7 +433,8 @@ fun VideoPreviewMonitor(
                 PipOverlayPreview(
                     overlay = pip,
                     frameWidthPx = frameWidthPx,
-                    frameHeightPx = frameHeightPx
+                    frameHeightPx = frameHeightPx,
+                    playheadMs = playheadMs
                 )
             }
 
@@ -505,17 +506,20 @@ fun VideoPreviewMonitor(
 private fun PipOverlayPreview(
     overlay: OverlayClip,
     frameWidthPx: Float,
-    frameHeightPx: Float
+    frameHeightPx: Float,
+    playheadMs: Long
 ) {
-    val boxSizeDp = 74.dp
-    val xPx = (overlay.xNormalized * frameWidthPx - 70f).roundToInt().coerceAtLeast(8)
-    val yPx = (overlay.yNormalized * frameHeightPx - 40f).roundToInt().coerceAtLeast(8)
+    val transform = OverlayKeyframeMath.evaluate(overlay, (playheadMs - overlay.startMs).coerceAtLeast(0L))
+    val boxSizeDp = (74f * transform.scale / 0.34f).coerceIn(24f, 160f).dp
+    val xPx = (transform.xNormalized * frameWidthPx - 70f).roundToInt().coerceAtLeast(8)
+    val yPx = (transform.yNormalized * frameHeightPx - 40f).roundToInt().coerceAtLeast(8)
     Box(
         modifier = Modifier
             .offset { IntOffset(xPx, yPx) }
             .size(boxSizeDp)
             .clip(RoundedCornerShape(8.dp))
             .border(1.5.dp, ElectricCyan, RoundedCornerShape(8.dp))
+            .graphicsLayer { alpha = transform.opacity.coerceIn(0f, 1f) }
             .background(StudioSurface)
     ) {
         AsyncImage(

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
@@ -126,6 +127,9 @@ fun EditorToolDeck(
     onAddSticker: (String, String) -> Unit,
     onDeleteSticker: (String) -> Unit,
     onDeletePip: (String) -> Unit,
+    playheadMs: Long,
+    onUpdatePipTransform: (String, Float?, Float?, Float?, Float?) -> Unit,
+    onAddPipKeyframe: (String, Long) -> Unit,
     onAudioVolumeChange: (String, Float) -> Unit,
     onAudioTrimAndFadesChange: (String, Long?, Long?, Long?, Long?) -> Unit,
     isRecordingAudio: Boolean,
@@ -240,6 +244,9 @@ fun EditorToolDeck(
                     onAddSticker = onAddSticker,
                     onDeleteSticker = onDeleteSticker,
                     onDeletePip = onDeletePip,
+                    playheadMs = playheadMs,
+                    onUpdatePipTransform = onUpdatePipTransform,
+                    onAddPipKeyframe = onAddPipKeyframe,
                     onImportPipMedia = onImportPipMedia
                 )
 
@@ -579,6 +586,9 @@ private fun TextAndCanvaContent(
     onAddSticker: (String, String) -> Unit,
     onDeleteSticker: (String) -> Unit,
     onDeletePip: (String) -> Unit,
+    playheadMs: Long,
+    onUpdatePipTransform: (String, Float?, Float?, Float?, Float?) -> Unit,
+    onAddPipKeyframe: (String, Long) -> Unit,
     onImportPipMedia: () -> Unit
 ) {
     var draftText by remember { mutableStateOf("") }
@@ -670,12 +680,33 @@ private fun TextAndCanvaContent(
             )
         }
         project.timeline.overlayClips.forEach { p ->
-            LayerRowItem(
-                title = "PIP: ${p.title}",
-                subtitle = "${TimecodeFormatter.formatShort(p.startMs)} - ${TimecodeFormatter.formatShort(p.endMs)}",
-                accent = VioletAi,
-                onDelete = { onDeletePip(p.id) }
-            )
+            Surface(shape = RoundedCornerShape(12.dp), color = StudioSurfaceElevated, border = androidx.compose.foundation.BorderStroke(1.dp, VioletAi.copy(alpha = 0.35f))) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("PIP: ${p.title}", modifier = Modifier.weight(1f), color = StudioTextPrimary, style = MaterialTheme.typography.titleSmall)
+                        Text("${p.keyframes.size} KF", color = VioletAi, style = MaterialTheme.typography.labelSmall)
+                        IconButton(onClick = { onAddPipKeyframe(p.id, playheadMs) }) {
+                            Icon(Icons.Filled.Add, contentDescription = "إضافة نقطة حركة", tint = VioletAi)
+                        }
+                        IconButton(onClick = { onDeletePip(p.id) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "حذف طبقة PIP", tint = ErrorRed)
+                        }
+                    }
+                    Text("الموضع الأفقي", color = StudioTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Slider(value = p.xNormalized, onValueChange = { onUpdatePipTransform(p.id, it, null, null, null) }, valueRange = 0.05f..0.95f)
+                    Text("الموضع الرأسي", color = StudioTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Slider(value = p.yNormalized, onValueChange = { onUpdatePipTransform(p.id, null, it, null, null) }, valueRange = 0.05f..0.95f)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("الحجم", color = StudioTextSecondary, style = MaterialTheme.typography.labelSmall)
+                        Slider(modifier = Modifier.weight(1f), value = p.scale, onValueChange = { onUpdatePipTransform(p.id, null, null, it, null) }, valueRange = 0.08f..0.8f)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("الشفافية", color = StudioTextSecondary, style = MaterialTheme.typography.labelSmall)
+                        Slider(modifier = Modifier.weight(1f), value = p.opacity, onValueChange = { onUpdatePipTransform(p.id, null, null, null, it) }, valueRange = 0f..1f)
+                    }
+                    Text("حرّك المؤشر، غيّر الموضع أو الحجم أو الشفافية، ثم اضغط + لحفظ Keyframe.", color = StudioTextMuted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
     }
 }

@@ -77,6 +77,9 @@ data class VideoClip(
 }
 
 @Serializable
+data class OverlayKeyframe(val timeMs: Long, val xNormalized: Float, val yNormalized: Float, val scale: Float, val opacity: Float)
+
+@Serializable
 data class OverlayClip(
     val id: String = UUID.randomUUID().toString(),
     val uriString: String,
@@ -88,7 +91,8 @@ data class OverlayClip(
     val yNormalized: Float = 0.24f,
     val scale: Float = 0.34f,
     val opacity: Float = 1.0f,
-    val colorGrade: ColorGradeConfig = ColorGradeConfig()
+    val colorGrade: ColorGradeConfig = ColorGradeConfig(),
+    val keyframes: List<OverlayKeyframe> = emptyList()
 ) {
     val endMs: Long get() = startMs + durationMs
 }

@@ -51,6 +51,8 @@ import androidx.media3.common.util.Size
 import com.example.data.model.ClipMediaType
 import com.example.data.model.ExportSettings
 import com.example.data.model.OverlayClip
+import com.example.data.model.VideoCompositionLayout
+import com.example.core.VideoLayoutMath
 import com.example.core.OverlayKeyframeMath
 import com.example.data.model.StickerOverlayClip
 import com.example.data.model.TextOverlayClip
@@ -76,13 +78,23 @@ sealed interface ExportProgressState {
 
 @UnstableApi
 private class PipVideoCompositorSettings(
-    private val pipClips: List<OverlayClip>
+    private val pipClips: List<OverlayClip>,
+    private val layout: VideoCompositionLayout
 ) : VideoCompositorSettings {
     override fun getOutputSize(inputSizes: MutableList<Size>): Size {
         return inputSizes.firstOrNull() ?: Size(1080, 1920)
     }
 
     override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
+        if (layout != VideoCompositionLayout.FREE) {
+            val cell = VideoLayoutMath.cell(layout, inputId, pipClips.size + 1)
+            return StaticOverlaySettings.Builder()
+                .setOverlayFrameAnchor(0f, 0f)
+                .setBackgroundFrameAnchor(cell.xNormalized * 2f - 1f, 1f - cell.yNormalized * 2f)
+                .setScale(cell.scale, cell.scale)
+                .setAlphaScale(1f)
+                .build()
+        }
         if (inputId == 0) return StaticOverlaySettings.Builder().build()
         val pip = pipClips.getOrNull(inputId - 1)
             ?: return StaticOverlaySettings.Builder().build()
@@ -289,7 +301,7 @@ object AsyaMediaEngine {
             .setEffects(Effects(emptyList(), compositionEffects))
         if (videoPipClips.isNotEmpty()) {
             compositionBuilder.setVideoCompositorSettings(
-                PipVideoCompositorSettings(videoPipClips)
+                PipVideoCompositorSettings(videoPipClips, project.timeline.videoCompositionLayout)
             )
         }
         return compositionBuilder.build()

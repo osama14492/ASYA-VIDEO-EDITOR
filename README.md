@@ -169,3 +169,13 @@
 - V1 video clips can be dragged horizontally to reorder them; V1 remains a contiguous primary sequence and does not yet support arbitrary blank gaps between primary clips.
 - Dragging and splitting are saved as project edits and participate in undo history.
 - Build and automated tests must pass before distributing this version; hands-on playback/export testing is still required.
+
+
+## v2.10 — Multi-video layouts and image/logo overlays
+
+- The PIP picker now accepts multiple image/video selections in one import. Up to four additional video layers are accepted alongside the main V1 video; image/logo layers remain independently addable.
+- Added persistent FREE, SIDE_BY_SIDE and GRID video composition layouts. SIDE_BY_SIDE places the main video and added video layers in equal horizontal cells; GRID arranges them in a grid. The same layout math is shared by preview and Media3 export composition.
+- Added live muted preview players for video overlay layers, synchronized to the editor playhead. The main video and overlay video players remain silent in preview; audio is handled by the dedicated audio tracks.
+- Image/logo layers retain individual X/Y position, size and opacity controls, and their image preview now uses fit rather than cropping the logo.
+- Free layout retains individual PIP position/scale/opacity and keyframes. The four-video-overlay limit is deliberate to reduce memory pressure on mid-range phones.
+- This version requires automated build/test confirmation and real-device export checks with portrait and landscape source combinations; multi-video composition is memory-intensive.

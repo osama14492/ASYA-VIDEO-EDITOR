@@ -26,7 +26,9 @@ import com.example.data.model.StickerOverlayClip
 import com.example.data.model.TextOverlayClip
 import com.example.data.model.TextStylePreset
 import com.example.data.model.TransitionType
+import com.example.data.model.ClipMediaType
 import com.example.data.model.VideoClip
+import com.example.data.model.VideoCompositionLayout
 import com.example.data.repository.ProjectModel
 import com.example.data.repository.ProjectRepository
 import com.example.data.repository.ProjectArchiveRepository
@@ -376,21 +378,48 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun importOverlayPipMedia(uri: Uri) {
+    fun importOverlayPipMedia(uri: Uri) = importOverlayPipMedia(listOf(uri))
+
+    fun importOverlayPipMedia(uris: List<Uri>) {
+        if (uris.isEmpty()) return
         viewModelScope.launch {
-            val overlay = MediaMetadataHelper.buildOverlayClip(
-                context = getApplication(),
-                uri = uri,
-                startMs = _playheadMs.value
-            )
-            mutateProject { proj ->
-                proj.copy(
-                    timeline = proj.timeline.copy(
-                        overlayClips = proj.timeline.overlayClips + overlay
-                    )
-                )
+            val startAt = _playheadMs.value
+            val candidates = uris.map { uri ->
+                MediaMetadataHelper.buildOverlayClip(context = getApplication(), uri = uri, startMs = startAt)
             }
-            _statusToast.value = "تمت إضافة طبقة صورة داخل صورة V2"
+            val currentVideoCount = _project.value?.timeline?.overlayClips
+                ?.count { it.mediaType == ClipMediaType.VIDEO } ?: 0
+            var acceptedVideoCount = 0
+            val accepted = candidates.filter { overlay ->
+                if (overlay.mediaType != ClipMediaType.VIDEO) true
+                else if (currentVideoCount + acceptedVideoCount < MAX_VIDEO_OVERLAYS) {
+                    acceptedVideoCount += 1
+                    true
+                } else false
+            }
+            if (accepted.isEmpty()) {
+                _statusToast.value = "وصلت للحد الأقصى: $MAX_VIDEO_OVERLAYS فيديوهات إضافية"
+                return@launch
+            }
+            mutateProject { proj ->
+                proj.copy(timeline = proj.timeline.copy(overlayClips = proj.timeline.overlayClips + accepted))
+            }
+            val rejected = candidates.size - accepted.size
+            _statusToast.value = buildString {
+                append("تمت إضافة ${accepted.size} طبقة جديدة")
+                if (rejected > 0) append("، وتم تجاهل $rejected لتجاوز حد الفيديوهات الإضافية")
+            }
+        }
+    }
+
+    fun setVideoCompositionLayout(layout: VideoCompositionLayout) {
+        mutateProject { project ->
+            project.copy(timeline = project.timeline.copy(videoCompositionLayout = layout))
+        }
+        _statusToast.value = when (layout) {
+            VideoCompositionLayout.FREE -> "تم الرجوع إلى ترتيب الطبقات الحر"
+            VideoCompositionLayout.SIDE_BY_SIDE -> "تم ترتيب الفيديوهات جنب بعض"
+            VideoCompositionLayout.GRID -> "تم ترتيب الفيديوهات في شبكة"
         }
     }
 
@@ -743,7 +772,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 if (overlay.id != overlayId) overlay else overlay.copy(
                     xNormalized = (xNormalized ?: overlay.xNormalized).coerceIn(0.05f, 0.95f),
                     yNormalized = (yNormalized ?: overlay.yNormalized).coerceIn(0.05f, 0.95f),
-                    scale = (scale ?: overlay.scale).coerceIn(0.08f, 0.8f),
+                    scale = (scale ?: overlay.scale).coerceIn(0.08f, 1.5f),
                     opacity = (opacity ?: overlay.opacity).coerceIn(0f, 1f)
                 )
             }))
@@ -1000,5 +1029,6 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private companion object {
         const val TAG = "EditorViewModel"
+        const val MAX_VIDEO_OVERLAYS = 4
     }
 }

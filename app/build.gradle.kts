@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.asyavideoeditor.vmxqkp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 22
-    versionName = "2.9.1"
+    versionCode = 23
+    versionName = "2.10"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

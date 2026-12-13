@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import com.example.core.OverlayKeyframeMath
+import com.example.core.VideoLayoutMath
+import com.example.data.model.VideoCompositionLayout
 
 import android.net.Uri
 import android.view.ViewGroup
@@ -336,6 +338,11 @@ fun VideoPreviewMonitor(
         ) {
             val frameWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
             val frameHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
+            val videoPipClips = remember(project.timeline.overlayClips) {
+                project.timeline.overlayClips.filter { it.mediaType == ClipMediaType.VIDEO }
+            }
+            val totalVideoInputs = videoPipClips.size + 1
+            val mainLayoutCell = VideoLayoutMath.cell(project.timeline.videoCompositionLayout, 0, totalVideoInputs)
 
             if (activeClip == null) {
                 Column(
@@ -366,6 +373,12 @@ fun VideoPreviewMonitor(
                         .fillMaxSize()
                         .graphicsLayer {
                             rotationZ = activeClip.rotationDegrees
+                            if (project.timeline.videoCompositionLayout != VideoCompositionLayout.FREE) {
+                                scaleX = mainLayoutCell.scale
+                                scaleY = mainLayoutCell.scale
+                                translationX = (mainLayoutCell.xNormalized - 0.5f) * frameWidthPx
+                                translationY = (mainLayoutCell.yNormalized - 0.5f) * frameHeightPx
+                            }
                         }
                 )
             } else {
@@ -374,6 +387,12 @@ fun VideoPreviewMonitor(
                         .fillMaxSize()
                         .graphicsLayer {
                             rotationZ = activeClip.rotationDegrees
+                            if (project.timeline.videoCompositionLayout != VideoCompositionLayout.FREE) {
+                                scaleX = mainLayoutCell.scale
+                                scaleY = mainLayoutCell.scale
+                                translationX = (mainLayoutCell.xNormalized - 0.5f) * frameWidthPx
+                                translationY = (mainLayoutCell.yNormalized - 0.5f) * frameHeightPx
+                            }
                         }
                 ) {
                     AndroidView(
@@ -436,7 +455,11 @@ fun VideoPreviewMonitor(
                     overlay = pip,
                     frameWidthPx = frameWidthPx,
                     frameHeightPx = frameHeightPx,
-                    playheadMs = playheadMs
+                    playheadMs = playheadMs,
+                    isPlaying = isPlaying,
+                    layout = project.timeline.videoCompositionLayout,
+                    videoInputIndex = videoPipClips.indexOfFirst { it.id == pip.id } + 1,
+                    totalVideoInputs = totalVideoInputs
                 )
             }
 
@@ -509,27 +532,78 @@ private fun PipOverlayPreview(
     overlay: OverlayClip,
     frameWidthPx: Float,
     frameHeightPx: Float,
-    playheadMs: Long
+    playheadMs: Long,
+    isPlaying: Boolean,
+    layout: VideoCompositionLayout,
+    videoInputIndex: Int,
+    totalVideoInputs: Int
 ) {
+    val context = LocalContext.current
     val transform = OverlayKeyframeMath.evaluate(overlay, (playheadMs - overlay.startMs).coerceAtLeast(0L))
-    val boxSizeDp = (74f * transform.scale / 0.34f).coerceIn(24f, 160f).dp
-    val xPx = (transform.xNormalized * frameWidthPx - 70f).roundToInt().coerceAtLeast(8)
-    val yPx = (transform.yNormalized * frameHeightPx - 40f).roundToInt().coerceAtLeast(8)
+    val layoutCell = if (overlay.mediaType == ClipMediaType.VIDEO && layout != VideoCompositionLayout.FREE) {
+        VideoLayoutMath.cell(layout, videoInputIndex, totalVideoInputs)
+    } else null
+    val displayX = layoutCell?.xNormalized ?: transform.xNormalized
+    val displayY = layoutCell?.yNormalized ?: transform.yNormalized
+    val displayScale = layoutCell?.scale ?: transform.scale
+    val boxSizeDp = (74f * displayScale / 0.34f).coerceIn(24f, 280f).dp
+    val density = LocalDensity.current
+    val boxWidthDp = if (layoutCell != null) with(density) { (frameWidthPx * layoutCell.scale).toDp() } else boxSizeDp
+    val boxHeightDp = if (layoutCell != null) with(density) { (frameHeightPx * layoutCell.scale).toDp() } else boxSizeDp
+    val boxWidthPx = with(density) { boxWidthDp.toPx() }
+    val boxHeightPx = with(density) { boxHeightDp.toPx() }
+    val xPx = (displayX * frameWidthPx - boxWidthPx / 2f).roundToInt()
+        .coerceIn(0, (frameWidthPx - boxWidthPx).roundToInt().coerceAtLeast(0))
+    val yPx = (displayY * frameHeightPx - boxHeightPx / 2f).roundToInt()
+        .coerceIn(0, (frameHeightPx - boxHeightPx).roundToInt().coerceAtLeast(0))
+    val pipPlayer = remember(overlay.uriString, overlay.mediaType) {
+        if (overlay.mediaType == ClipMediaType.VIDEO) {
+            ExoPlayer.Builder(context).build().apply {
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_OFF
+                setMediaItem(MediaItem.fromUri(Uri.parse(overlay.uriString)))
+                prepare()
+            }
+        } else null
+    }
+    DisposableEffect(pipPlayer) {
+        onDispose { pipPlayer?.release() }
+    }
+    LaunchedEffect(pipPlayer, playheadMs, isPlaying) {
+        pipPlayer?.let { player ->
+            val target = (playheadMs - overlay.startMs).coerceAtLeast(0L)
+            if (kotlin.math.abs(player.currentPosition - target) > 180L) player.seekTo(target)
+            player.playWhenReady = isPlaying
+        }
+    }
     Box(
         modifier = Modifier
             .offset { IntOffset(xPx, yPx) }
-            .size(boxSizeDp)
+            .width(boxWidthDp)
+            .height(boxHeightDp)
             .clip(RoundedCornerShape(8.dp))
             .border(1.5.dp, ElectricCyan, RoundedCornerShape(8.dp))
-            .graphicsLayer { alpha = transform.opacity.coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = if (layoutCell != null) 1f else transform.opacity.coerceIn(0f, 1f) }
             .background(StudioSurface)
     ) {
-        AsyncImage(
-            model = Uri.parse(overlay.uriString),
-            contentDescription = overlay.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (pipPlayer != null) {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply {
+                    useController = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    player = pipPlayer
+                } },
+                update = { view -> if (view.player !== pipPlayer) view.player = pipPlayer },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            AsyncImage(
+                model = Uri.parse(overlay.uriString),
+                contentDescription = overlay.title,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 

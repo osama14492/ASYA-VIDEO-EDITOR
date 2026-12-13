@@ -131,9 +131,9 @@ fun EditorScreen(
     }
 
     val pipMediaPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) viewModel.importOverlayPipMedia(uri)
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
+    ) { uris ->
+        if (uris.isNotEmpty()) viewModel.importOverlayPipMedia(uris)
     }
 
     val audioPicker = rememberLauncherForActivityResult(
@@ -396,6 +396,7 @@ fun EditorScreen(
                             onSelectTab = { viewModel.selectTab(it) },
                             onImportMainMedia = { mainMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                             onImportPipMedia = { pipMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                            onArrangeVideoOverlays = { viewModel.setVideoCompositionLayout(it) },
                             onImportAudio = { audioPicker.launch(arrayOf("audio/*")) },
                             onSplitClip = { viewModel.splitSelectedClipAtPlayhead() },
                             onTrimClip = { start, end -> viewModel.trimSelectedClip(start, end) },

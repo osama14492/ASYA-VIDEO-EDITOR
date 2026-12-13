@@ -683,7 +683,7 @@ private fun TextAndCanvaContent(
             Surface(shape = RoundedCornerShape(12.dp), color = StudioSurfaceElevated, border = androidx.compose.foundation.BorderStroke(1.dp, VioletAi.copy(alpha = 0.35f))) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("PIP: ${p.title}", modifier = Modifier.weight(1f), color = StudioTextPrimary, style = MaterialTheme.typography.titleSmall)
+                        Text("${if (p.mediaType == com.example.data.model.ClipMediaType.VIDEO) "فيديو V2" else "صورة / لوجو"}: ${p.title}", modifier = Modifier.weight(1f), color = StudioTextPrimary, style = MaterialTheme.typography.titleSmall)
                         Text("${p.keyframes.size} KF", color = VioletAi, style = MaterialTheme.typography.labelSmall)
                         IconButton(onClick = { onAddPipKeyframe(p.id, playheadMs) }) {
                             Icon(Icons.Filled.Add, contentDescription = "إضافة نقطة حركة", tint = VioletAi)

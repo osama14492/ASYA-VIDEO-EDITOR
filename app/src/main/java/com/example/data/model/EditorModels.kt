@@ -24,6 +24,13 @@ enum class ClipMediaType {
 }
 
 @Serializable
+enum class VideoCompositionLayout {
+    FREE,
+    SIDE_BY_SIDE,
+    GRID
+}
+
+@Serializable
 enum class TransitionType(val arabicName: String) {
     NONE("بدون"),
     CROSS_FADE("تلاشي ناعم"),
@@ -165,7 +172,8 @@ data class ProjectTimelineData(
     val audioClips: List<AudioTrackClip> = emptyList(),
     val textOverlays: List<TextOverlayClip> = emptyList(),
     val stickerOverlays: List<StickerOverlayClip> = emptyList(),
-    val masterColorGrade: ColorGradeConfig = ColorGradeConfig()
+    val masterColorGrade: ColorGradeConfig = ColorGradeConfig(),
+    val videoCompositionLayout: VideoCompositionLayout = VideoCompositionLayout.FREE
 ) {
     val totalMainDurationMs: Long
         get() = mainClips.sumOf { it.effectiveDurationMs }

@@ -167,7 +167,7 @@ object AsyaMediaEngine {
                 .setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder()
                         .setStartPositionMs(0L)
-                        .setEndPositionMs(pip.durationMs.coerceAtLeast(500L))
+                        .setEndPositionMs(pip.durationMs.coerceAtLeast(300L))
                         .build()
                 )
                 .build()

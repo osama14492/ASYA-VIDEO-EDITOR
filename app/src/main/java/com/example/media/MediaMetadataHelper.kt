@@ -108,7 +108,7 @@ object MediaMetadataHelper {
             title = base.title,
             mediaType = base.mediaType,
             startMs = startMs,
-            durationMs = base.effectiveDurationMs.coerceIn(1500L, 6000L)
+            durationMs = base.effectiveDurationMs.coerceIn(300L, 6000L)
         )
     }
 

@@ -96,4 +96,13 @@
 - Added Media3 VideoCompositorSettings to position, scale, and set opacity for video PIP layers while retaining image, text, and sticker overlays.
 - PIP video audio is excluded from the overlay sequence so the main clip and A1 mix remain the audio sources.
 - The Media3 compositor settings API is marked Beta by Android; device-level export and synchronization validation is still required.
-- Crossfading video tracks and true reverse-video processing remain unfinished; AI remains deferred until the offline editing/export work is closed.
+- Added exported end-of-clip slide-left, zoom-in, and white-flash effects using per-item Media3 video effects. Crossfade remains unavailable in Media3 Composition and is hidden from the transition picker rather than presented as working.
+- True reverse-video processing remains unfinished; AI remains deferred until the offline editing/export work is closed.
+
+
+## v2.3 — Exported clip-end transitions
+
+- Added real per-clip slide-left and zoom-in motion over the final 450 ms of a clip.
+- Added a white-flash effect over the final 450 ms using a timestamp-scoped Media3 brightness effect.
+- Hid the crossfade option from the picker because Media3 Composition currently does not support crossfading video tracks; existing saved CROSS_FADE values are preserved but export as a cut.
+- True reverse-video processing remains on the pre-AI completion list.

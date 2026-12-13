@@ -389,7 +389,7 @@ private fun TimelineToolsContent(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    TransitionType.entries.forEach { t ->
+                    TransitionType.entries.filter { it != TransitionType.CROSS_FADE }.forEach { t ->
                         FilterChip(
                             selected = selectedClip.transitionOut == t,
                             onClick = { onSetTransition(t) },

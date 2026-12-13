@@ -23,6 +23,7 @@ import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Canvas
@@ -30,6 +31,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.TimestampWrapper
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
@@ -118,7 +122,8 @@ object AsyaMediaEngine {
             val videoEffects = ColorFilterEffectFactory.buildMedia3VideoEffects(
                 clip = clip,
                 masterGrade = project.timeline.masterColorGrade
-            )
+            ).toMutableList()
+            addClipTransitionEffect(videoEffects, clip)
             val audioProcessors = mutableListOf<AudioProcessor>()
             if (!clip.isMuted && clip.volume != 1.0f && clip.mediaType == ClipMediaType.VIDEO) {
                 val gain = clip.volume.coerceIn(0f, 1.5f)
@@ -285,6 +290,44 @@ object AsyaMediaEngine {
             )
         }
         return compositionBuilder.build()
+    }
+
+    private fun addClipTransitionEffect(effects: MutableList<Effect>, clip: com.example.data.model.VideoClip) {
+        val clipDurationUs = (clip.effectiveDurationMs * 1000L).coerceAtLeast(1L)
+        val transitionDurationUs = minOf(450_000L, clipDurationUs)
+        val transitionStartUs = (clipDurationUs - transitionDurationUs).coerceAtLeast(0L)
+
+        when (clip.transitionOut) {
+            com.example.data.model.TransitionType.SLIDE_LEFT -> {
+                effects += MatrixTransformation { presentationTimeUs ->
+                    val progress = ((presentationTimeUs - transitionStartUs).toFloat() /
+                        transitionDurationUs.toFloat()).coerceIn(0f, 1f)
+                    Matrix().apply {
+                        postTranslate(-0.32f * progress, 0f)
+                    }
+                }
+            }
+            com.example.data.model.TransitionType.ZOOM_IN -> {
+                effects += MatrixTransformation { presentationTimeUs ->
+                    val progress = ((presentationTimeUs - transitionStartUs).toFloat() /
+                        transitionDurationUs.toFloat()).coerceIn(0f, 1f)
+                    val scale = 1f + 0.18f * progress
+                    Matrix().apply {
+                        postScale(scale, scale, 0f, 0f)
+                    }
+                }
+            }
+            com.example.data.model.TransitionType.FLASH_WHITE -> {
+                effects += TimestampWrapper(
+                    Brightness(1f),
+                    transitionStartUs,
+                    clipDurationUs
+                )
+            }
+            // Media3 Composition does not currently support crossfading video tracks.
+            com.example.data.model.TransitionType.NONE,
+            com.example.data.model.TransitionType.CROSS_FADE -> Unit
+        }
     }
 
     private fun createOverlaySettings(

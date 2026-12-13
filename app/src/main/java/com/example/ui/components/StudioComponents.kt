@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.core.OverlayKeyframeMath
+
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout

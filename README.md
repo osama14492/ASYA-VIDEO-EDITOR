@@ -113,3 +113,13 @@
 - Serialized Room project writes through a coroutine Mutex and always persists the latest in-memory project snapshot.
 - Undo and Redo use the same serialized save path, reducing the chance that overlapping writes overwrite newer timeline edits.
 - Projects continue to be stored locally in Room and are restored by project ID when the editor opens.
+
+
+## v2.5 — Project data backup and restore foundation
+
+- Added versioned JSON project backup export/import through Android document URIs.
+- Imports always receive a fresh project ID, so restoring a backup cannot overwrite an existing project.
+- Backup validation checks the format/schema and rejects oversized files.
+- Important limitation: this backup contains project settings and timeline metadata only. It does not bundle source video, image, audio, voice-over, or thumbnail files. Original media URI references are preserved and may need relinking on another device.
+- ViewModel entry points are ready for the editor's document-picker actions; UI wiring and device validation remain pending.
+- AI remains deferred.

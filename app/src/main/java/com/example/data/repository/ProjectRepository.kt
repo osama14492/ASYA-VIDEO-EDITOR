@@ -14,10 +14,12 @@ import com.example.data.model.VideoClip
 import com.example.media.MediaMetadataHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
+@Serializable
 data class ProjectModel(
     val id: String,
     val title: String,
@@ -30,6 +32,14 @@ data class ProjectModel(
     val lastExportPath: String?,
     val createdAt: Long,
     val updatedAt: Long
+)
+
+@Serializable
+private data class ProjectBackupEnvelope(
+    val format: String = "ASYA_PROJECT_BACKUP",
+    val schemaVersion: Int = 1,
+    val exportedAt: Long,
+    val project: ProjectModel
 )
 
 class ProjectRepository(
@@ -148,6 +158,45 @@ class ProjectRepository(
             updatedAt = System.currentTimeMillis()
         )
         projectDao.upsertProject(updated.toEntity())
+    }
+
+
+    /**
+     * Exports project structure/settings as a portable JSON file.
+     * Media files are intentionally not copied; their original URI references remain in the backup.
+     */
+    suspend fun exportProjectBackup(projectId: String, destination: android.net.Uri) {
+        val project = getProject(projectId) ?: throw IllegalArgumentException("Project not found")
+        val envelope = ProjectBackupEnvelope(exportedAt = System.currentTimeMillis(), project = project)
+        val payload = json.encodeToString(envelope)
+        appContext.contentResolver.openOutputStream(destination, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+            it.write(payload)
+        } ?: throw java.io.IOException("Cannot open backup destination")
+    }
+
+    /**
+     * Imports a validated project JSON backup under a fresh ID so an existing project is never overwritten.
+     * Media URI references are preserved and may need relinking on another device.
+     */
+    suspend fun importProjectBackup(source: android.net.Uri): ProjectModel {
+        val payload = appContext.contentResolver.openInputStream(source)?.bufferedReader(Charsets.UTF_8)?.use {
+            it.readText()
+        } ?: throw java.io.IOException("Cannot open backup file")
+        require(payload.length <= 20_000_000) { "Backup file is too large" }
+        val envelope = json.decodeFromString<ProjectBackupEnvelope>(payload)
+        require(envelope.format == "ASYA_PROJECT_BACKUP" && envelope.schemaVersion == 1) {
+            "Unsupported project backup format"
+        }
+        val now = System.currentTimeMillis()
+        val imported = envelope.project.copy(
+            id = UUID.randomUUID().toString(),
+            title = envelope.project.title.take(120).ifBlank { "مشروع مستورد" },
+            createdAt = now,
+            updatedAt = now,
+            lastExportPath = null
+        )
+        saveProject(imported)
+        return imported
     }
 
     suspend fun deleteProject(projectId: String) {

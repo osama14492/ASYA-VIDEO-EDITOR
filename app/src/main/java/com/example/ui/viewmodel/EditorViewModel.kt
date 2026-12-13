@@ -120,6 +120,36 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun canUndo(): Boolean = undoStack.isNotEmpty()
     fun canRedo(): Boolean = redoStack.isNotEmpty()
 
+
+    fun exportCurrentProjectBackup(destination: Uri) {
+        val projectId = _project.value?.id ?: run {
+            _statusToast.value = "لا يوجد مشروع مفتوح لتصديره"
+            return
+        }
+        viewModelScope.launch {
+            runCatching { repository.exportProjectBackup(projectId, destination) }
+                .onSuccess { _statusToast.value = "تم حفظ نسخة بيانات المشروع" }
+                .onFailure { _statusToast.value = "فشل حفظ النسخة: ${it.message ?: "خطأ غير معروف"}" }
+        }
+    }
+
+    fun importProjectBackup(source: Uri) {
+        viewModelScope.launch {
+            runCatching { repository.importProjectBackup(source) }
+                .onSuccess { imported ->
+                    _project.value = imported
+                    _selectedClipId.value = imported.timeline.mainClips.firstOrNull()?.id
+                    _selectedTextId.value = null
+                    _selectedAudioId.value = null
+                    _playheadMs.value = 0L
+                    undoStack.clear()
+                    redoStack.clear()
+                    _statusToast.value = "تم استيراد المشروع. قد تحتاج لإعادة ربط ملفات الوسائط على جهاز آخر."
+                }
+                .onFailure { _statusToast.value = "تعذر استيراد النسخة: ${it.message ?: "ملف غير صالح"}" }
+        }
+    }
+
     fun loadProject(projectId: String) {
         viewModelScope.launch {
             val loaded = repository.getProject(projectId)

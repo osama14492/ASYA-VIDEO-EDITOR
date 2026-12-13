@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import java.io.File
 
@@ -106,6 +108,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val _statusToast = MutableStateFlow<String?>(null)
     val statusToast: StateFlow<String?> = _statusToast.asStateFlow()
 
+    private val projectSaveMutex = Mutex()
     private val undoStack = ArrayDeque<ProjectModel>()
     private val redoStack = ArrayDeque<ProjectModel>()
     private var activeTransformer: Transformer? = null
@@ -205,8 +208,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             updatedAt = System.currentTimeMillis()
         )
         _project.value = updated
+        scheduleProjectSave()
+    }
+
+    private fun scheduleProjectSave() {
         viewModelScope.launch {
-            repository.saveProject(updated)
+            projectSaveMutex.withLock {
+                _project.value?.let { repository.saveProject(it) }
+            }
         }
     }
 
@@ -215,7 +224,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val prev = undoStack.removeLastOrNull() ?: return
         redoStack.addLast(current)
         _project.value = prev
-        viewModelScope.launch { repository.saveProject(prev) }
+        scheduleProjectSave()
     }
 
     fun redo() {
@@ -223,7 +232,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val next = redoStack.removeLastOrNull() ?: return
         undoStack.addLast(current)
         _project.value = next
-        viewModelScope.launch { repository.saveProject(next) }
+        scheduleProjectSave()
     }
 
     // --- OFFLINE MEDIA IMPORT & MULTI-TRACK TIMELINE ACTIONS ---

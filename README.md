@@ -106,3 +106,10 @@
 - Added a white-flash effect over the final 450 ms using a timestamp-scoped Media3 brightness effect.
 - Hid the crossfade option from the picker because Media3 Composition currently does not support crossfading video tracks; existing saved CROSS_FADE values are preserved but export as a cut.
 - True reverse-video processing remains on the pre-AI completion list.
+
+
+## v2.4 — Reliable project autosave ordering
+
+- Serialized Room project writes through a coroutine Mutex and always persists the latest in-memory project snapshot.
+- Undo and Redo use the same serialized save path, reducing the chance that overlapping writes overwrite newer timeline edits.
+- Projects continue to be stored locally in Room and are restored by project ID when the editor opens.

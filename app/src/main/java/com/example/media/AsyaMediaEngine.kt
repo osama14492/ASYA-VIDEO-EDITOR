@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.util.Size
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.media3.common.C
@@ -42,6 +43,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.common.VideoCompositorSettings
 import com.example.data.model.ClipMediaType
 import com.example.data.model.ExportSettings
 import com.example.data.model.OverlayClip
@@ -65,6 +67,29 @@ sealed interface ExportProgressState {
         val galleryUri: Uri?
     ) : ExportProgressState
     data class Failed(val message: String) : ExportProgressState
+}
+
+private class PipVideoCompositorSettings(
+    private val pipClips: List<OverlayClip>
+) : VideoCompositorSettings {
+    override fun getOutputSize(inputSizes: MutableList<Size>): Size {
+        return inputSizes.firstOrNull() ?: Size(1080, 1920)
+    }
+
+    override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
+        if (inputId == 0) return StaticOverlaySettings.Builder().build()
+        val pip = pipClips.getOrNull(inputId - 1)
+            ?: return StaticOverlaySettings.Builder().build()
+        val x = (pip.xNormalized * 2f - 1f).coerceIn(-0.9f, 0.9f)
+        val y = (1f - pip.yNormalized * 2f).coerceIn(-0.9f, 0.9f)
+        val scale = pip.scale.coerceIn(0.08f, 0.8f)
+        return StaticOverlaySettings.Builder()
+            .setOverlayFrameAnchor(0f, 0f)
+            .setBackgroundFrameAnchor(x, y)
+            .setScale(scale, scale)
+            .setAlphaScale(pip.opacity.coerceIn(0f, 1f))
+            .build()
+    }
 }
 
 @UnstableApi
@@ -125,6 +150,33 @@ object AsyaMediaEngine {
         val mainSequence = EditedMediaItemSequence.Builder(editedVideoItems).build()
 
         val sequences = mutableListOf(mainSequence)
+
+        // Video PIP uses a parallel video-only sequence. Media3's compositor positions
+        // each sequence independently while keeping the main V1 sequence as the background.
+        val videoPipClips = project.timeline.overlayClips
+            .filter { it.mediaType == ClipMediaType.VIDEO }
+        videoPipClips.forEach { pip ->
+            val pipMediaItem = MediaItem.Builder()
+                .setUri(Uri.parse(pip.uriString))
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(0L)
+                        .setEndPositionMs(pip.durationMs.coerceAtLeast(500L))
+                        .build()
+                )
+                .build()
+            val pipEditedItem = EditedMediaItem.Builder(pipMediaItem)
+                .setFrameRate(project.fps)
+                .setRemoveAudio(true)
+                .build()
+            val pipSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
+                .apply {
+                    if (pip.startMs > 0L) addGap(pip.startMs)
+                    addItem(pipEditedItem)
+                }
+                .build()
+            sequences.add(pipSequence)
+        }
 
         // Every A1 clip is its own parallel audio sequence so its timeline offset is preserved.
         project.timeline.audioClips.filter { !it.isMuted }.forEach { audio ->
@@ -224,9 +276,14 @@ object AsyaMediaEngine {
 
         if (overlays.isNotEmpty()) compositionEffects.add(OverlayEffect(overlays))
 
-        return Composition.Builder(sequences)
+        val compositionBuilder = Composition.Builder(sequences)
             .setEffects(Effects(emptyList(), compositionEffects))
-            .build()
+        if (videoPipClips.isNotEmpty()) {
+            compositionBuilder.setVideoCompositorSettings(
+                PipVideoCompositorSettings(videoPipClips)
+            )
+        }
+        return compositionBuilder.build()
     }
 
     private fun createOverlaySettings(

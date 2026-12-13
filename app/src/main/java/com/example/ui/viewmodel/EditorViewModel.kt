@@ -311,7 +311,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val recorder = audioRecorder ?: return
         runCatching {
             if (noiseSuppressor == null && NoiseSuppressor.isAvailable()) {
-                noiseSuppressor = NoiseSuppressor.create(recorder.audioSessionId)
+                noiseSuppressor = NoiseSuppressor.create(recorder.getAudioSessionId())
             }
             noiseSuppressor?.enabled = _noiseSuppressionEnabled.value
             _noiseSuppressionAvailable.value = noiseSuppressor != null

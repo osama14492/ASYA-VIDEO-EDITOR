@@ -122,7 +122,12 @@ object MediaMetadataHelper {
         var durationMs = 15000L
         val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(context, uri)
+            if (uri.scheme == "file") {
+                val path = uri.path ?: throw IllegalArgumentException("مسار الملف الصوتي غير صالح")
+                retriever.setDataSource(path)
+            } else {
+                retriever.setDataSource(context, uri)
+            }
             val durationStr =
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             durationMs = durationStr?.toLongOrNull()?.coerceAtLeast(1000L) ?: 15000L

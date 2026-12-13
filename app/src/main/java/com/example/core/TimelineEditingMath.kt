@@ -25,7 +25,7 @@ object TimelineEditingMath {
             (cursor + safeWidth / 2f).also { cursor += safeWidth }
         }
         val draggedCenter = centers[fromIndex] + dragDeltaPx
-        return centers.indexOfFirst { draggedCenter < it }.let { target ->
+        return centers.indexOfFirst { draggedCenter <= it }.let { target ->
             if (target == -1) centers.lastIndex else target
         }
     }

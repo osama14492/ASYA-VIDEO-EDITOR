@@ -12,7 +12,7 @@
 - **الذكاء الاصطناعي عند الاتصال:** اقتراح ألوان، إنشاء نصوص زمنية إبداعية، ومساعد المخرج عبر Firebase AI Logic. هذه النصوص المقترحة ليست تفريغاً صوتياً تلقائياً للكلام المنطوق.
 
 ## ملاحظات تطوير مهمة
-- طبقة PIP للصور مدعومة في التصدير؛ طبقة PIP للفيديو لم يكتمل دمجها في محرك التصدير بعد.
+- تصدير PIP للصور والفيديو مدعوم عبر طبقات الصور ومركّب الفيديو في Media3؛ إعدادات VideoCompositorSettings ما زالت Beta وتحتاج اختباراً عملياً على أجهزة فعلية.
 - إزالة الخلفية واستبدالها، تتبع الحركة، الماسكات المتقدمة، وتحريك الصور بالذكاء الاصطناعي تحتاج استكمالاً قبل اعتبارها خصائص جاهزة.
 - العمل الأساسي للمونتاج والتصدير محلي على الجهاز؛ خدمات AI تحتاج اتصالاً وإعداد Firebase صالحاً.
 - يجب اختبار التصدير وتشغيل الوسائط فعلياً على أجهزة Android مختلفة، خصوصاً Samsung Galaxy A25 5G، قبل إصدار نهائي تجاري.
@@ -88,3 +88,12 @@
 
 - Removed the non-functional NoiseSuppressor control rather than shipping a misleading toggle. Android MediaRecorder does not expose the audio session identifier needed by this implementation.
 - Preserved voice-over recording and A1 import. Advanced noise cleanup remains on the pre-AI completion list.
+
+
+## v2.2 — Video picture-in-picture export
+
+- Added a video-only composition sequence for each V2 video overlay, preserving its timeline start and duration.
+- Added Media3 VideoCompositorSettings to position, scale, and set opacity for video PIP layers while retaining image, text, and sticker overlays.
+- PIP video audio is excluded from the overlay sequence so the main clip and A1 mix remain the audio sources.
+- The Media3 compositor settings API is marked Beta by Android; device-level export and synchronization validation is still required.
+- Crossfading video tracks and true reverse-video processing remain unfinished; AI remains deferred until the offline editing/export work is closed.

@@ -687,9 +687,6 @@ private fun AudioMixerContent(
     onAudioVolumeChange: (String, Float) -> Unit,
     onAudioTrimAndFadesChange: (String, Long?, Long?, Long?, Long?) -> Unit,
     isRecordingAudio: Boolean,
-    noiseSuppressionEnabled: Boolean,
-    noiseSuppressionAvailable: Boolean,
-    onToggleNoiseSuppression: (Boolean) -> Unit,
     onToggleVoiceRecording: () -> Unit,
     onToggleAudioMute: (String) -> Unit,
     onDeleteAudio: (String) -> Unit

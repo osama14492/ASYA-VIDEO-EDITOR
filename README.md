@@ -80,6 +80,11 @@
 
 ## v2.0 — Microphone noise suppression
 
-- Added a user toggle for Android's platform NoiseSuppressor during microphone voice-over recording.
-- The preference applies to active and subsequent recordings; unsupported device effects are reported without crashing.
-- Noise suppression depends on the phone's Android audio-effect implementation and is not guaranteed on every model.
+- The microphone noise-suppression toggle was removed after CI confirmed that MediaRecorder does not expose the audio-session API required to attach Android NoiseSuppressor.
+- Voice-over recording remains available; advanced noise cleanup is explicitly deferred until the recording pipeline uses a supported audio-session source.
+
+
+## v2.1 — Recording pipeline correction
+
+- Removed the non-functional NoiseSuppressor control rather than shipping a misleading toggle. Android MediaRecorder does not expose the audio session identifier needed by this implementation.
+- Preserved voice-over recording and A1 import. Advanced noise cleanup remains on the pre-AI completion list.

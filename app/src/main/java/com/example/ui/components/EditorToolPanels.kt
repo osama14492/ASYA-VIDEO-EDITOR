@@ -129,9 +129,6 @@ fun EditorToolDeck(
     onAudioVolumeChange: (String, Float) -> Unit,
     onAudioTrimAndFadesChange: (String, Long?, Long?, Long?, Long?) -> Unit,
     isRecordingAudio: Boolean,
-    noiseSuppressionEnabled: Boolean,
-    noiseSuppressionAvailable: Boolean,
-    onToggleNoiseSuppression: (Boolean) -> Unit,
     onToggleVoiceRecording: () -> Unit,
     onToggleAudioMute: (String) -> Unit,
     onDeleteAudio: (String) -> Unit,
@@ -252,9 +249,6 @@ fun EditorToolDeck(
                     onAudioVolumeChange = onAudioVolumeChange,
                     onAudioTrimAndFadesChange = onAudioTrimAndFadesChange,
                     isRecordingAudio = isRecordingAudio,
-                    noiseSuppressionEnabled = noiseSuppressionEnabled,
-                    noiseSuppressionAvailable = noiseSuppressionAvailable,
-                    onToggleNoiseSuppression = onToggleNoiseSuppression,
                     onToggleVoiceRecording = onToggleVoiceRecording,
                     onToggleAudioMute = onToggleAudioMute,
                     onDeleteAudio = onDeleteAudio
@@ -725,23 +719,19 @@ private fun AudioMixerContent(
         Text(if (isRecordingAudio) "إيقاف التسجيل وإضافته إلى A1" else "تسجيل تعليق صوتي بالميكروفون")
     }
 
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        shape = RoundedCornerShape(12.dp),
+        color = StudioSurfaceElevated
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Text("تقليل ضوضاء الميكروفون", color = StudioTextPrimary, style = MaterialTheme.typography.bodyMedium)
             Text(
-                if (noiseSuppressionAvailable) "مدعوم على الجهاز" else "قد لا يدعم الجهاز المعالجة الصوتية",
+                "المعالجة الصوتية المتقدمة قيد التطوير، ولا يتم تفعيلها في هذا الإصدار.",
                 color = StudioTextSecondary,
                 style = MaterialTheme.typography.labelSmall
             )
         }
-        Switch(
-            checked = noiseSuppressionEnabled,
-            onCheckedChange = onToggleNoiseSuppression
-        )
     }
 
     if (project.timeline.audioClips.isEmpty()) {
